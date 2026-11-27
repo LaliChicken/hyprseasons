@@ -1,0 +1,39 @@
+# Maintainer: LaliChicken
+pkgname=hyprseasons
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Cozy weather for Hyprland: snow that piles on windows, a cute thunderstorm, autumn leaves with a hedgehog"
+arch=('x86_64' 'aarch64')
+url="https://github.com/LaliChicken/hyprseasons"
+license=('MIT')
+depends=('vulkan-icd-loader' 'wayland' 'gcc-libs' 'glibc')
+optdepends=('openrgb: PC lighting effects' 'hyde: per-theme weather')
+makedepends=('cargo')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 target/release/hyprseasons "$pkgdir/usr/bin/hyprseasons"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 assets/fonts/OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL-NotoSans.txt"
+  install -Dm644 examples/config.toml "$pkgdir/usr/share/doc/$pkgname/config.toml"
+  cp -r themes "$pkgdir/usr/share/$pkgname/"
+  install -Dm644 contrib/hyprseasons.service "$pkgdir/usr/lib/systemd/user/hyprseasons.service"
+  sed -i 's|%h/.local/bin/hyprseasons|/usr/bin/hyprseasons|' "$pkgdir/usr/lib/systemd/user/hyprseasons.service"
+}

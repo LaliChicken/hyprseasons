@@ -1,0 +1,204 @@
+# hyprseasons ❄️🌧️🍂
+
+Cozy, interactive weather for your [Hyprland](https://hyprland.org) desktop.
+
+Snow piles up on top of your windows and you can wipe it off with the cursor,
+roll it into snowballs and build snowmen. Or switch to a cute thunderstorm with
+puddles, frogs and a rubber duck, or to an autumn day with a hedgehog trundling
+through leaf piles. It can mirror the weather on your PC lights through
+[OpenRGB](https://openrgb.org) too.
+
+<!-- Record a short clip of each season and drop them here:
+![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) -->
+
+It runs as a small Rust daemon that draws on a click-through overlay with the
+GPU, using about 3% of one CPU core.
+
+## Seasons
+
+### ❄️ Snow (`mode = "snow"`)
+- Snowflakes fall in front of everything and settle on the top edges of your
+  windows and along the bottom of the screen.
+- Drag a window fast and its snow shakes off. Close a window and its snow
+  tumbles down.
+- **Wipe** snow off by moving the cursor through it.
+- **Draw a circle** over snow to roll a snowball, and circle again to make it
+  bigger. **Drag** snowballs around: dragging one through snow picks up more.
+  **Flick** one to throw it: it splats on windows, knocks other snowballs over,
+  and makes snowmen go "oof!".
+- **Stack three snowballs** to build a snowman. Snowmen blink, wave at your
+  cursor, and change outfit (top hat, beanie, earmuffs or bow) when you click
+  them. Right-click a snowball or snowman to make it burst.
+- A **penguin** waddles around and belly-slides when you click it. A **snow
+  bunny** hops between piles and freezes if your cursor rests nearby. **Robins**
+  land on snowmen's hats and icicles, and **icicles** grow under windows: hover
+  to jingle them, click to snap one off.
+- There are **fairy lights** along the window tops, a soft **aurora** now and
+  then, and **snow angels**: hold the cursor still on a pile to press one in.
+
+### 🌧️ Rain (`mode = "rain"`)
+- Raindrops splash on window tops and collect into **puddles** with ripples.
+- **Sleepy storm clouds** drift under your bar. **Lightning** strikes now and
+  then with a soft flash, and the clouds look surprised.
+- An **umbrella** follows your cursor, and sweeping it through a puddle splashes
+  the water away.
+- A **rubber duck** bobs in the puddle and two **frogs** hop between windows.
+  Click either one.
+
+### 🍂 Leaves (`mode = "leaves"`)
+- Leaves flutter down into leaf-litter piles. Sweep the cursor through them to
+  **rake**, and draw a circle to heap them into a big pile.
+- A **hedgehog** trundles through the piles. Click it and it curls into a
+  rolling ball (then sneezes). Rest your cursor near it and it comes to sniff.
+  It naps in big piles.
+- **Gusts** swirl everything, **acorns** drop, **mushrooms** sprout, and a
+  **squirrel** drops by to steal acorns.
+
+Everything you can click or drag catches the mouse. Every other click goes
+straight through to your windows. Fullscreen windows (games, videos) hide the
+weather on that monitor.
+
+## Install
+
+You need Hyprland, a Vulkan- or GL-capable GPU, and Rust to build it.
+
+```sh
+git clone https://github.com/LaliChicken/hyprseasons
+cd hyprseasons
+./scripts/install.sh            # builds and installs ~/.local/bin/hyprseasons
+./scripts/install.sh --themes   # …and builds the HyDE themes (see below)
+```
+
+Then start it at login and add a toggle key.
+
+**hyprland.conf**
+
+```ini
+exec-once = hyprseasons
+layerrule = noanim, hyprseasons
+bind = SUPER ALT, S, exec, hyprseasons toggle
+```
+
+**hyprland.lua** (Lua config, for example HyDE)
+
+```lua
+hl.on("hyprland.start", function() hl.exec_cmd("hyprseasons") end)
+hl.layer_rule({ name = "hyprseasons", match = { namespace = "hyprseasons" }, no_anim = true })
+hl.bind("SUPER + ALT + S", hl.dsp.exec_cmd("hyprseasons toggle"), { description = "toggle weather" })
+```
+
+A systemd user unit is in `contrib/hyprseasons.service`, and an Arch
+`contrib/PKGBUILD` is included too.
+
+## Choosing the weather
+
+hyprseasons picks its config in this order:
+
+1. `--config FILE` (or `HYPRSEASONS_CONFIG=FILE`).
+2. **HyDE**: if the active theme folder contains a `hyprseasons.toml`, that
+   weather runs. Switching theme switches the weather, and themes without one
+   are left alone.
+3. `~/.config/hyprseasons/config.toml`. Start from
+   [`examples/config.toml`](examples/config.toml) and set `mode` to `snow`,
+   `rain`, `leaves` or `off`.
+
+### HyDE themes
+
+`themes/` has three ready-made theme **recipes**. Each one builds a full HyDE
+theme from a base theme you already have, and gathers wallpapers from your
+other installed themes:
+
+| Theme | Base theme | Weather |
+|---|---|---|
+| **Winter Frost** | Eternal Arctic | snow |
+| **Pitter Patter** | Catppuccin Mocha | rain |
+| **Hedgehog Hollow** | Gruvbox Retro | leaves |
+
+```sh
+hyprseasons make-theme themes/winter-frost     # or: ./scripts/install.sh --themes
+```
+
+Then pick it in HyDE's theme selector. No wallpapers ship with the project, so
+add your own to the theme's `wallpapers/` folder. To give any other theme
+weather, drop a `hyprseasons.toml` into its folder.
+
+## Controls
+
+| Command | What it does |
+|---|---|
+| `hyprseasons toggle` | weather off / on |
+| `hyprseasons on`, `off` | explicitly |
+| `hyprseasons clear` | clear piles, puddles and snowmen |
+| `hyprseasons reload` | re-read the config |
+| `hyprseasons status` | what's running |
+| `hyprseasons quit` | stop the daemon |
+
+The old signals still work: `SIGUSR1` toggles, `SIGUSR2` clears and `SIGHUP`
+reloads. Snowballs and snowmen survive toggles and theme switches until you log
+out.
+
+## OpenRGB
+
+Set `[rgb] enabled = true` in a config. hyprseasons starts `openrgb --server` if
+it isn't running, saves your current lighting as the `hyprseasons-restore`
+profile, and puts it back when the weather stops.
+
+- **Snow**: flakes falling down your keyboard and LED strips, with fairy-light
+  twinkles and the aurora.
+- **Rain**: raindrops and ripples, with a strobe on lightning.
+- **Leaves**: drifting multicoloured leaves, with a rustle on gusts.
+
+Use `exclude = ["Corsair"]` for devices another program controls, and
+`reverse = [...]` for strips that run the wrong way.
+
+## Configuration
+
+Every key is optional. See [`examples/config.toml`](examples/config.toml) and
+the configs in `themes/*/hyprseasons.toml` for the full list with comments.
+These are the ones you're most likely to tweak:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mode` | `snow` | `snow`, `rain`, `leaves` or `off` |
+| `density` | `1.0` | how much is falling |
+| `wind` | per mode | sideways drift (px/s) |
+| `accumulation_rate` | `1.0` | pile and puddle growth speed |
+| `max_pile_window` / `max_pile_ground` | per mode | pile heights (px) |
+| `fps` | `60` | frame rate cap |
+| `monitors` | `[]` | limit to these outputs |
+| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `aurora`, `fairy_lights`, … |
+
+## Troubleshooting
+
+- **Nothing shows up**: run `hyprseasons status`. If it says *idle*, the active
+  HyDE theme has no `hyprseasons.toml` and you have no
+  `~/.config/hyprseasons/config.toml`.
+- **A solid overlay hides my windows**: your GPU driver doesn't offer
+  transparent surfaces through Vulkan. Try `WGPU_BACKEND=gl hyprseasons`.
+- **Run with logs**: `RUST_LOG=debug hyprseasons --debug` logs every click
+  that reaches the overlay.
+
+## How it works
+
+A layer-shell overlay sits on every output, with an input region that covers
+only the things you can grab. Window geometry and the cursor come from
+Hyprland's IPC socket. The simulation (heightmap piles, particles, and bodies
+that ride on window tops and fall when a window closes) runs at 60 Hz. Sprites
+are painted once with tiny-skia into an atlas, then drawn with wgpu as
+instanced quads. Piles are drawn as triangle strips straight from their
+heightmaps.
+
+```
+src/
+  sim/      core physics + snow, snowfolk, rain, leaves
+  sprites/  every critter and prop, painted with tiny-skia
+  render/   wgpu pipelines (sprites, piles) and the frame format
+  wl.rs     Wayland: layer surfaces, pointer, frame loop
+  rgb.rs    OpenRGB SDK client and effects
+  gate.rs   which weather to run (HyDE theme / config)
+```
+
+## License
+
+MIT. The bundled Noto Sans Bold font is under the SIL Open Font License
+(`assets/fonts/OFL.txt`).
