@@ -1,0 +1,36 @@
+# hyprseasons: Hedgehog Hollow — cozy autumn leaves.
+# Apply changes with `hyprseasons reload`.
+
+mode = "leaves"
+
+density = 1.0              # amount of falling leaves
+wind = 18.0
+accumulation_rate = 1.0    # how fast leaf piles grow (1.0 ≈ 8-12 minutes)
+max_pile_window = 22.0
+max_pile_ground = 34.0
+brush_radius = 24.0        # size of the cursor "rake"
+fps = 60
+
+leaf_colors = ["#fe8019", "#fabd2f", "#d65d0e", "#cc241d", "#98971a", "#a87b4f"]
+
+rake_piles = true          # draw a circle over leaves to heap them into a big pile
+hedgehog = true            # click: curl into a ball · rest the cursor nearby: it comes to sniff · drag it anywhere
+squirrel = true            # a squirrel drops by now and then (click it to startle it)
+acorns = true
+mushrooms = true
+
+gust_interval = [40.0, 90.0]
+squirrel_interval = [120.0, 240.0]
+acorn_interval = [30.0, 60.0]
+
+monitors = []
+
+# Warm amber PC lighting with leaves drifting down (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#ff8a1f"
+leaf_colors = ["#cc241d", "#fabd2f", "#98971a", "#d65d0e", "#fe8019"]
+gust_color = "#fabd2f"
+fps = 20
+exclude = []
+reverse = []

@@ -1,0 +1,36 @@
+# Built by: hyprseasons make-theme themes/winter-frost
+name = "Winter Frost"
+base = "Eternal Arctic"        # Nord colours, GTK theme, icons and cursor come from here
+
+# hypr.theme settings to change (key = value lines)
+set = [
+  ["col.active_border", "rgba(eceff4ff) rgba(88c0d0ee) rgba(81a1c1ee) rgba(eceff4ff) 45deg # fresh snow to glacier frost"],
+  ["col.border_active", "rgba(eceff4ff) rgba(88c0d0ee) rgba(81a1c1ee) rgba(eceff4ff) 45deg"],
+  ["color", "rgba(88c0d055) # icy glow"],
+  ["color_inactive", "rgba(2e3440cc)"],
+  ["render_power", "4"],        # Eternal Arctic ships 5, which Hyprland rejects
+]
+
+# Wallpapers copied from other HyDE themes if you have them ("Theme/file").
+# The first one found becomes the default.
+wallpapers = [
+  "Eternal Arctic/house_by_lake.png",
+  "Eternal Arctic/snowy.jpg",
+  "Eternal Arctic/hills.jpg",
+  "Eternal Arctic/hilly.jpg",
+  "Eternal Arctic/peaks.jpg",
+  "Eternal Arctic/peaks.png",
+  "Eternal Arctic/tortoro.png",
+  "Frosted Glass/lake_mountain.jpg",
+  "Frosted Glass/cloudy_mountain.png",
+  "Code Garden/aurora.png",
+  "Code Garden/snow.png",
+  "Decay Green/aurora_borealis.png",
+  "Catppuccin Latte/reindeer_forest.jpg",
+  "Catppuccin Mocha/forest_dark_winter.jpg",
+  "Cat Latte/comfy.png",
+  "Cat Latte/frieren-1.jpeg",
+  "Cat Latte/frieren-3.jpg",
+  "Pixel Dream/night.jpg",
+  "Pixel Dream/journey.png",
+]

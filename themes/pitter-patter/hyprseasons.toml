@@ -1,0 +1,37 @@
+# hyprseasons: Pitter Patter — a cute thunderstorm.
+# Apply changes with `hyprseasons reload`.
+
+mode = "rain"
+
+density = 1.0              # amount of rain
+wind = 40.0                # how much the rain slants (negative leans left)
+accumulation_rate = 1.0    # how fast puddles fill
+max_pile_window = 6.0      # deepest puddle on top of windows, px
+max_pile_ground = 14.0     # deepest puddle along the bottom of the screen, px
+brush_radius = 26.0        # how big a splash the cursor makes in puddles
+splash = 1.0               # splash droplet amount
+fps = 60
+
+drop_color = "#d4defc"
+puddle_color_top = "#b4befe"
+puddle_color_bottom = "#7f8fe0"
+
+clouds = 4                 # sleepy storm clouds per monitor
+frogs = 2                  # frogs per monitor (click one to make it hop, drag to move it)
+duck = true                # rubber duck in the puddle
+umbrella = true            # umbrella follows the cursor while it moves
+
+lightning_interval = [20.0, 60.0]   # seconds between strikes
+lightning_flash = 0.3               # screen flash strength 0..1 (0 = just the bolt)
+
+monitors = []
+
+# Periwinkle PC lighting with raindrops and a white-violet flash for lightning (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#8c9cff"
+drop_color = "#d9f1ff"
+flash_color = "#efe6ff"
+fps = 20
+exclude = []
+reverse = []

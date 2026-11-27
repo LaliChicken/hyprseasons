@@ -1,0 +1,54 @@
+# ~/.config/hyprseasons/config.toml — used when you're not using HyDE themes
+# (or when the active HyDE theme has no hyprseasons.toml of its own).
+# Every key is optional; unknown keys are ignored. Apply with `hyprseasons reload`.
+#
+# The themes/ folder has a complete, commented config for each season — copy
+# one of those over this file for a nicely tuned starting point.
+
+mode = "snow"              # "snow", "rain", "leaves" or "off"
+
+# ── shared ──
+density = 1.0              # how much is falling
+wind = 12.0                # sideways drift, px/s (negative = to the left)
+accumulation_rate = 1.0    # how fast piles / puddles grow
+max_pile_window = 24.0     # tallest pile on top of a window, px
+max_pile_ground = 20.0     # tallest pile along the bottom of the screen, px
+brush_radius = 22.0        # size of the cursor brush that wipes / rakes / splashes
+fps = 60                   # animation frame rate cap
+monitors = []              # e.g. ["DP-1"]; empty = every monitor
+
+# ── snow ──
+snowmen = true             # circle the cursor over snow to roll a snowball; stack three for a snowman
+living_snowmen = true      # they blink, wave, and change outfit when clicked
+throw_snowballs = true
+penguin = true
+bunny = true
+robins = true
+icicles = true
+fairy_lights = true
+aurora = true
+snow_angels = true
+footprints = true
+
+# ── rain ──  (mode = "rain")
+# clouds = 4
+# frogs = 2
+# duck = true
+# umbrella = true
+# lightning_interval = [20.0, 60.0]
+# lightning_flash = 0.3       # 0 = bolt only, no screen flash
+
+# ── leaves ──  (mode = "leaves")
+# hedgehog = true
+# squirrel = true
+# acorns = true
+# mushrooms = true
+# rake_piles = true
+# gust_interval = [40.0, 90.0]
+
+# ── OpenRGB (optional) ──
+[rgb]
+enabled = false            # needs OpenRGB; hyprseasons starts `openrgb --server` if needed
+fps = 20
+exclude = []               # device name substrings to leave alone, e.g. ["Corsair"]
+reverse = []               # strips whose effect runs the wrong way

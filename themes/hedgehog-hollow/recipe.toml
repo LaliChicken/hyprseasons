@@ -1,0 +1,22 @@
+# Built by: hyprseasons make-theme themes/hedgehog-hollow
+name = "Hedgehog Hollow"
+base = "Gruvbox Retro"
+
+set = [
+  ["col.active_border", "rgba(fe8019ff) rgba(fabd2fff) 45deg # pumpkin to mustard"],
+  ["col.inactive_border", "rgba(7c6f64cc) rgba(504945cc) 45deg"],
+  ["col.border_active", "rgba(fe8019ff) rgba(fabd2fff) 45deg"],
+  ["col.border_inactive", "rgba(7c6f64cc) rgba(504945cc) 45deg"],
+  ["col.border_locked_active", "rgba(fe8019ff) rgba(fabd2fff) 45deg"],
+  ["col.border_locked_inactive", "rgba(7c6f64cc) rgba(504945cc) 45deg"],
+]
+
+wallpapers = [
+  "Code Garden/cabin.jpg",
+  "Code Garden/sunset.jpg",
+  "Rosé Pine/warm_afternoon.jpeg",
+  "Cat Latte/comfy.png",
+  "Bad Blood/Sunset.png",
+  "Gruvbox Retro/wall.jpg",
+  "Gruvbox Retro/misty_forest.jpg",
+]

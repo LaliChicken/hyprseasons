@@ -1,0 +1,41 @@
+# hyprseasons: Winter Frost — snow that piles on your windows.
+# Apply changes with `hyprseasons reload`.
+
+mode = "snow"
+
+density = 1.0            # amount of falling snow (1.0 ≈ 600 flakes on a 3440x1440 screen)
+wind = 12.0              # average sideways drift in px/s (negative blows left)
+accumulation_rate = 1.6  # how fast piles grow (1.0 ≈ 10-15 min to fill, 1.6 ≈ 6-9 min)
+max_pile_window = 24.0   # max snow height on top of windows, px
+max_pile_ground = 20.0   # max snow height along the bottom of the screen, px
+brush_radius = 22.0      # size of the cursor "brush" that wipes snow off, px
+fps = 60
+
+flake_color = "#ffffff"
+pile_color_top = "#ffffff"
+pile_color_bottom = "#d8e6f3"
+
+monitors = []            # e.g. ["DP-1"]; empty = all monitors
+
+snowmen = true           # circle the cursor over snow to roll a snowball; stack 3 for a snowman
+living_snowmen = true    # snowmen blink, wave as your cursor passes; click one to change hat & scarf
+throw_snowballs = true   # flick a snowball: it splats on windows, knocks over snowballs, snowmen go "oof"
+penguin = true           # waddles around; click it to belly-slide
+bunny = true             # hops between piles leaving paw prints; freezes if your cursor rests nearby
+robins = true            # land on snowmen's hats / icicles, chirp, fly off when the cursor comes close
+icicles = true           # grow under windows; hover to jingle them, click to snap one off
+fairy_lights = true      # twinkly lights draped along window tops
+aurora = true            # northern lights ripple across the top now and then
+aurora_interval = [180.0, 360.0]
+snow_angels = true       # hold the cursor still on a snow pile to press a snow angel into it
+footprints = true
+
+# Light blue PC lighting with snowflakes falling through it (needs OpenRGB).
+[rgb]
+enabled = false            # set to true if you use OpenRGB
+color = "#78c8ff"
+snow_color = "#ffffff"
+fairy = true               # single-LED zones twinkle like the fairy lights on screen
+fps = 20
+exclude = []               # device name substrings to leave alone, e.g. ["Corsair"]
+reverse = []               # e.g. ["ENE DRAM"] if flakes run upward on a strip

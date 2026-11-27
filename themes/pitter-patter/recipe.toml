@@ -1,0 +1,23 @@
+# Built by: hyprseasons make-theme themes/pitter-patter
+name = "Pitter Patter"
+base = "Catppuccin Mocha"
+
+set = [
+  ["col.active_border", "rgba(b4befeff) rgba(f5c2e7ff) 45deg # periwinkle to pink"],
+  ["col.border_active", "rgba(b4befeff) rgba(f5c2e7ff) 45deg"],
+  ["col.border_locked_active", "rgba(b4befeff) rgba(f5c2e7ff) 45deg"],
+]
+
+wallpapers = [
+  "Cat Latte/cloud.png",
+  "Pixel Dream/city_rain.png",
+  "Catppuccin Mocha/1 rain_world.png",
+  "Catppuccin Mocha/2 rain_world.png",
+  "Catppuccin Mocha/3 rain_world.png",
+  "Rain Dark/rain_girl_door.jpg",
+  "Rain Dark/rain_group.png",
+  "Rain Dark/rain_girl_umbrella.jpg",
+  "Rain Dark/rain_dark_2.jpg",
+  "Rain Dark/rain_in_genshin.jpg",
+  "Rain Dark/umbrella_street.jpg",
+]
