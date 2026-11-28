@@ -37,3 +37,4 @@ fairy = true               # single-LED zones glow like the paper lanterns
 fps = 20
 exclude = []
 reverse = []
+extra_servers = []         # e.g. [6743] to also drive an OpenLinkHub (Corsair iCUE LINK) hub

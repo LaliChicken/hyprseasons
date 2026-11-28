@@ -1206,19 +1206,27 @@ mod tests {
         assert_eq!(hog(&w).state, HogState::Ball);
         run(&mut w, &mut s, &cfg, &mut t, 2.0);
         assert_ne!(hog(&w).state, HogState::Ball);
+        // rest the cursor a little way off, toward the middle of the screen
         let x = w.bodies[w.body_index(id).unwrap()].x;
-        w.cursor_rest = Some((x + 150.0, 1380.0));
+        let cx = x + if x < w.w / 2.0 { 150.0 } else { -150.0 };
+        w.cursor_rest = Some((cx, 1380.0));
         run(&mut w, &mut s, &cfg, &mut t, 5.0);
         let b = &w.bodies[w.body_index(id).unwrap()];
         assert!(
-            (b.x - (x + 150.0)).abs() < 30.0,
-            "hedgehog should come to the cursor"
+            (b.x - cx).abs() < 30.0,
+            "hedgehog should come to the cursor ({:.0} vs {cx:.0})",
+            b.x
         );
         w.cursor_rest = None;
         // a big pile nearby -> nap
         let i = (b.x / BIN) as usize;
         w.ground.h.iter_mut().for_each(|v| *v = 6.0);
-        for v in &mut w.ground.h[i + 30..i + 40] {
+        let spot = if b.x < w.w / 2.0 {
+            i + 30..i + 40
+        } else {
+            i - 40..i - 30
+        };
+        for v in &mut w.ground.h[spot] {
             *v = 30.0;
         }
         let hi = w.body_index(id).unwrap();

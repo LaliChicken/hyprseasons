@@ -37,3 +37,4 @@ fairy = true               # single-LED zones twinkle like the fairy lights on s
 fps = 20
 exclude = []               # device name substrings to leave alone, e.g. ["Corsair"]
 reverse = []               # e.g. ["ENE DRAM"] if flakes run upward on a strip
+extra_servers = []         # e.g. [6743] to also drive an OpenLinkHub (Corsair iCUE LINK) hub

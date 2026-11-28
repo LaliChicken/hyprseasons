@@ -76,6 +76,7 @@ exclude = []
 reverse = []
 start_server = true
 port = 6742
+extra_servers = []
 color = "#78c8ff"
 snow_color = "#ffffff"
 fairy = true
@@ -151,6 +152,7 @@ pub struct RgbConfig {
     pub reverse: Vec<String>,
     pub start_server: bool,
     pub port: u16,
+    pub extra_servers: Vec<u16>,
     pub color: String,
     pub snow_color: String,
     pub fairy: bool,
@@ -280,7 +282,15 @@ impl Config {
 
 /// Make the user-friendly: accept `fps = 60.0` or `wind = 12` interchangeably.
 fn normalise(v: toml::Value) -> toml::Value {
-    const INTS: &[&str] = &["fps", "clouds", "frogs", "port", "butterflies", "ducklings"];
+    const INTS: &[&str] = &[
+        "fps",
+        "clouds",
+        "frogs",
+        "port",
+        "butterflies",
+        "ducklings",
+        "extra_servers",
+    ];
     fn walk(key: &str, v: toml::Value) -> toml::Value {
         match v {
             toml::Value::Table(t) => toml::Value::Table(
@@ -331,6 +341,9 @@ mod tests {
         assert!(c.rgb.enabled);
         assert_eq!(c.rgb.color, "#8c9cff");
         assert_eq!(c.rgb.exclude, vec!["Corsair".to_string()]);
+        assert!(c.rgb.extra_servers.is_empty());
+        let c = Config::from_str("[rgb]\nextra_servers = [6743]").unwrap();
+        assert_eq!(c.rgb.extra_servers, vec![6743]);
     }
 
     #[test]

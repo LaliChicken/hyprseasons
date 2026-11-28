@@ -1044,6 +1044,13 @@ mod tests {
             .find(|b| matches!(b.kind, Kind::Penguin(_)))
             .unwrap()
             .id;
+        // slide from open ground, well clear of the screen edges and windows
+        let i = w.body_index(pg).unwrap();
+        w.bodies[i].x = 2600.0;
+        w.bodies[i].vx = 0.0;
+        w.bodies[i].vy = 0.0;
+        w.bodies[i].support = Some(Support::Ground);
+        run(&mut w, &mut s, &cfg, &mut t, 0.1);
         let x0 = w.bodies[w.body_index(pg).unwrap()].x;
         s.on_click(&mut w, &cfg, pg, t);
         run(&mut w, &mut s, &cfg, &mut t, 1.5);

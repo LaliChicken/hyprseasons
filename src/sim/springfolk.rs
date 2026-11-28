@@ -1117,8 +1117,18 @@ mod tests {
         if let Kind::Flower(f) = &mut w.bodies[fi].kind {
             f.growth = 2.0;
         }
+        // heading for that bloom, it lands on it (which bloom it picks is up to chance)
+        run(&mut w, &mut s, &cfg, &mut t, 1.0 / 60.0); // the new flower takes its place
+        let head = (body(&w, fid).x, body(&w, fid).y - 28.0);
+        let bi = w.body_index(id).unwrap();
+        if let Kind::Butterfly(bf) = &mut w.bodies[bi].kind {
+            bf.state = FlyState::Wander;
+            bf.perch = Some(PerchOn::Flower(fid));
+            bf.target = head;
+            bf.until = t + 999.0;
+        }
         let mut perched = false;
-        for _ in 0..(60 * 120) {
+        for _ in 0..(60 * 60) {
             run(&mut w, &mut s, &cfg, &mut t, 1.0 / 60.0);
             if state(&w) == FlyState::Perch {
                 perched = true;
@@ -1126,6 +1136,13 @@ mod tests {
             }
         }
         assert!(perched, "butterfly never perched");
+        // settled onto the bloom as it is now (petals piling up lift the flower a little)
+        run(&mut w, &mut s, &cfg, &mut t, 1.0 / 60.0);
+        let (b, f) = (body(&w, id), body(&w, fid));
+        assert!(
+            dist((b.x, b.y), (f.x, f.y - 28.0)) < 2.0,
+            "perched on the bloom"
+        );
     }
 
     #[test]
@@ -1152,25 +1169,30 @@ mod tests {
         cfg.ducklings = 3;
         let mut t = 0.0;
         run(&mut w, &mut s, &cfg, &mut t, 20.0);
-        let ducks: Vec<(usize, f32, f32)> = w
+        // how far each duckling is from its own spot along mama's path (slot order)
+        let off_line = |w: &World, s: &SpringSim| -> Vec<f32> {
+            let mut v: Vec<(usize, f32)> = w
+                .bodies
+                .iter()
+                .filter_map(|b| match &b.kind {
+                    Kind::Duckling(d) if !d.mama => {
+                        let spots = &s.family[&d.family].0;
+                        Some((d.slot, (b.x - spots[d.slot - 1]).abs()))
+                    }
+                    _ => None,
+                })
+                .collect();
+            v.sort_by_key(|d| d.0);
+            v.into_iter().map(|d| d.1).collect()
+        };
+        let off = off_line(&w, &s);
+        assert_eq!(off.len(), 3);
+        assert!(off.iter().all(|&d| d < 25.0), "ducklings in line: {off:?}");
+        let mama = w
             .bodies
             .iter()
-            .filter_map(|b| match &b.kind {
-                Kind::Duckling(d) => Some((d.slot, b.x, d.facing)),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(ducks.len(), 4);
-        let mama = ducks.iter().find(|d| d.0 == 0).unwrap();
-        // ducklings are strung out behind mama in order
-        let mut gaps: Vec<f32> = (1..=3)
-            .map(|k| {
-                let d = ducks.iter().find(|d| d.0 == k).unwrap();
-                (mama.1 - d.1).abs()
-            })
-            .collect();
-        assert!(gaps.windows(2).all(|g| g[0] < g[1]), "order: {gaps:?}");
-        assert!(gaps[0] > 15.0 && gaps[2] < 140.0, "spacing: {gaps:?}");
+            .find(|b| matches!(&b.kind, Kind::Duckling(d) if d.mama))
+            .unwrap();
         // pick up the last duckling and drop it far away: it hurries back
         let id = w
             .bodies
@@ -1179,16 +1201,11 @@ mod tests {
             .unwrap()
             .id;
         let i = w.body_index(id).unwrap();
-        w.bodies[i].x = if mama.1 > 1700.0 { 200.0 } else { 3200.0 };
+        w.bodies[i].x = if mama.x > 1700.0 { 200.0 } else { 3200.0 };
+        assert!(off_line(&w, &s)[2] > 500.0);
         run(&mut w, &mut s, &cfg, &mut t, 30.0);
-        let m = w
-            .bodies
-            .iter()
-            .find(|b| matches!(&b.kind, Kind::Duckling(d) if d.mama))
-            .unwrap()
-            .x;
-        gaps = vec![(body(&w, id).x - m).abs()];
-        assert!(gaps[0] < 140.0, "duckling should be back in line: {gaps:?}");
+        let off = off_line(&w, &s);
+        assert!(off[2] < 25.0, "duckling should be back in line: {off:?}");
     }
 
     #[test]
@@ -1255,8 +1272,13 @@ mod tests {
         assert!(kicked > 0, "zoomies should kick petals up");
         run(&mut w, &mut s, &cfg, &mut t, 1.0);
         assert_eq!(state(&w), ShibaState::Flop);
-        run(&mut w, &mut s, &cfg, &mut t, 4.5);
-        assert_ne!(state(&w), ShibaState::Flop);
+        // it gets back up (and may later roll in the deep pile again, which is fine)
+        let mut got_up = false;
+        for _ in 0..(60 * 5) {
+            run(&mut w, &mut s, &cfg, &mut t, 1.0 / 60.0);
+            got_up |= state(&w) != ShibaState::Flop;
+        }
+        assert!(got_up, "shiba should get up after flopping");
         let i = w.body_index(id).unwrap();
         if let Kind::Shiba(sh) = &mut w.bodies[i].kind {
             sh.state = ShibaState::Trot;

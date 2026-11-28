@@ -10,6 +10,10 @@
 - Removed the snow **aurora** (on screen and on OpenRGB): it was too
   distracting. The `aurora`, `aurora_interval` and `[rgb] aurora_colors` keys
   are now ignored.
+- OpenRGB: `[rgb] extra_servers` drives other servers that speak the OpenRGB
+  protocol too, such as OpenLinkHub's for Corsair iCUE LINK hubs (port 6743).
+- Walking critters pushed past a screen or window edge can always step back in
+  (a hedgehog could get stuck after rolling into the corner).
 - Every sprite redrawn in a softer, rounder, cuter style (shaded shapes, glossy
   eyes, blush) — `hyprseasons sprite-sheet out.png` renders them all.
 

@@ -63,3 +63,4 @@ enabled = false            # needs OpenRGB; hyprseasons starts `openrgb --server
 fps = 20
 exclude = []               # device name substrings to leave alone, e.g. ["Corsair"]
 reverse = []               # strips whose effect runs the wrong way
+extra_servers = []         # other OpenRGB-protocol servers to drive too, e.g. [6743] for OpenLinkHub

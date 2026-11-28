@@ -535,41 +535,64 @@ pub enum Msg {
     Stop,
 }
 
+/// One worker thread per server: OpenRGB itself, plus any `extra_servers`
+/// (other programs speaking the OpenRGB SDK, like OpenLinkHub).
 pub struct RgbHandle {
-    tx: Sender<Msg>,
-    join: Option<JoinHandle<()>>,
+    workers: Vec<(Sender<Msg>, Option<JoinHandle<()>>)>,
 }
 
 impl RgbHandle {
     pub fn start(cfg: RgbConfig, mode: ModeKind) -> RgbHandle {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let join = std::thread::Builder::new()
-            .name("hyprseasons-rgb".into())
-            .spawn(move || {
-                let mut w = Worker {
-                    cfg,
-                    mode,
-                    rx,
-                    server: None,
-                    client: None,
-                };
-                if let Err(e) = w.run() {
-                    log::warn!("rgb: {e:#}");
-                }
-                w.restore();
+        let mut ports = vec![(cfg.port, false)];
+        ports.extend(
+            cfg.extra_servers
+                .iter()
+                .filter(|&&p| p != cfg.port)
+                .map(|&p| (p, true)),
+        );
+        let workers = ports
+            .into_iter()
+            .map(|(port, extra)| {
+                let (tx, rx) = std::sync::mpsc::channel();
+                let cfg = cfg.clone();
+                let join = std::thread::Builder::new()
+                    .name(format!("hyprseasons-rgb-{port}"))
+                    .spawn(move || {
+                        let mut w = Worker {
+                            cfg,
+                            mode,
+                            rx,
+                            port,
+                            extra,
+                            server: None,
+                            client: None,
+                        };
+                        if let Err(e) = w.run() {
+                            log::warn!("rgb (port {port}): {e:#}");
+                        }
+                        w.restore();
+                    })
+                    .ok();
+                (tx, join)
             })
-            .ok();
-        RgbHandle { tx, join }
+            .collect();
+        RgbHandle { workers }
     }
 
     pub fn event(&self, e: Event) {
-        let _ = self.tx.send(Msg::Event(e));
+        for (tx, _) in &self.workers {
+            let _ = tx.send(Msg::Event(e.clone()));
+        }
     }
 
     pub fn stop(mut self) {
-        let _ = self.tx.send(Msg::Stop);
-        if let Some(j) = self.join.take() {
-            let _ = j.join();
+        for (tx, _) in &self.workers {
+            let _ = tx.send(Msg::Stop);
+        }
+        for (_, j) in &mut self.workers {
+            if let Some(j) = j.take() {
+                let _ = j.join();
+            }
         }
     }
 }
@@ -578,6 +601,9 @@ struct Worker {
     cfg: RgbConfig,
     mode: ModeKind,
     rx: Receiver<Msg>,
+    port: u16,
+    /// An extra SDK server: never started by us, and it keeps its own profiles.
+    extra: bool,
     server: Option<Child>,
     client: Option<Client>,
 }
@@ -598,11 +624,23 @@ impl Worker {
     }
 
     fn connect(&mut self) -> Result<Client> {
-        if let Ok(c) = Client::connect(self.cfg.port) {
+        if let Ok(c) = Client::connect(self.port) {
             return Ok(c);
         }
+        if self.extra {
+            // e.g. OpenLinkHub still starting up: keep trying for a while
+            for _ in 0..60 {
+                if self.stopped(Duration::from_secs(2)) {
+                    bail!("stopped");
+                }
+                if let Ok(c) = Client::connect(self.port) {
+                    return Ok(c);
+                }
+            }
+            bail!("no SDK server on port {}", self.port);
+        }
         if !self.cfg.start_server {
-            bail!("no OpenRGB server on port {}", self.cfg.port);
+            bail!("no OpenRGB server on port {}", self.port);
         }
         log::info!("rgb: starting openrgb --server");
         self.server = Some(
@@ -610,7 +648,7 @@ impl Worker {
                 .args([
                     "--server",
                     "--server-port",
-                    &self.cfg.port.to_string(),
+                    &self.port.to_string(),
                     "--noautoconnect",
                 ])
                 .stdout(Stdio::null())
@@ -622,7 +660,7 @@ impl Worker {
             if self.stopped(Duration::from_millis(500)) {
                 bail!("stopped");
             }
-            if let Ok(c) = Client::connect(self.cfg.port) {
+            if let Ok(c) = Client::connect(self.port) {
                 return Ok(c);
             }
         }
@@ -667,7 +705,9 @@ impl Worker {
             self.client = Some(c);
             return Ok(());
         }
-        c.save_profile(RESTORE)?;
+        if !self.extra {
+            c.save_profile(RESTORE)?;
+        }
         let fx = match self.mode {
             ModeKind::Snow => Fx::Snow,
             ModeKind::Rain => Fx::Rain,
@@ -694,6 +734,7 @@ impl Worker {
         };
         let shower_col = rgb(&self.cfg.shower_color);
         let mut rng = Rng::from_time();
+        let port = self.port;
         let setup = |c: &mut Client,
                      devs: Vec<Device>,
                      rng: &mut Rng,
@@ -711,7 +752,7 @@ impl Worker {
                     .iter()
                     .map(|z| ZoneFx::new(z, reverse, fx, cfg.fairy, rng))
                     .collect();
-                log::info!("rgb: {} ({} LEDs)", d.name, d.leds);
+                log::info!("rgb: {} ({} LEDs, port {})", d.name, d.leds, port);
                 out.push(Dev {
                     last: vec![],
                     fx,
@@ -868,7 +909,9 @@ impl Worker {
     }
 
     fn restore(&mut self) {
-        if let Some(mut c) = self.client.take() {
+        if let Some(mut c) = self.client.take()
+            && !self.extra
+        {
             let _ = c.load_profile(RESTORE);
             std::thread::sleep(Duration::from_millis(500));
         }

@@ -174,6 +174,23 @@ profile, and puts it back when the weather stops.
 Use `exclude = ["Corsair"]` for devices another program controls, and
 `reverse = [...]` for strips that run the wrong way.
 
+### Corsair iCUE LINK and other OpenLinkHub devices
+
+[OpenLinkHub](https://github.com/jurkovic-nikola/OpenLinkHub) owns the iCUE LINK
+hub (fans, pump, temperatures), so OpenRGB shouldn't touch it. OpenLinkHub can
+take colours over the same protocol instead, and hyprseasons can send them:
+
+1. In `/var/lib/openlinkhub/config.json` set `"enableOpenRGBTargetServer": true`
+   (port `openRGBPort`, 6743 by default), then
+   `sudo systemctl restart openlinkhub`.
+2. In OpenLinkHub's web UI (http://127.0.0.1:27003), toggle **OpenRGB
+   Integration** for the hub.
+3. In your config: `[rgb] exclude = ["Corsair"]` (so OpenRGB leaves it alone)
+   and `extra_servers = [6743]`.
+
+Each fan, the pump and the CPU block get the season's effect, while
+OpenLinkHub keeps running the fan curves.
+
 ## Configuration
 
 Every key is optional. See [`examples/config.toml`](examples/config.toml) and

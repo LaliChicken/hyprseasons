@@ -785,6 +785,7 @@ pub fn pile_height(world: &World, which: &Option<String>, lx: f32, half: f32) ->
 }
 
 /// Walk a supported body sideways. Returns false when it bumped an edge.
+/// A body already past the margin (rolled or dropped there) can always step back in.
 pub fn move_along(
     world: &mut World,
     b: &mut Body,
@@ -795,7 +796,7 @@ pub fn move_along(
     match b.support.clone() {
         Some(Support::Ground) => {
             let nx = b.x + step;
-            if nx < margin || nx > world.w - margin {
+            if (nx < margin && step < 0.0) || (nx > world.w - margin && step > 0.0) {
                 return false;
             }
             b.x = nx;
@@ -807,7 +808,7 @@ pub fn move_along(
             };
             let width = w.width;
             let ndx = dx + step;
-            if ndx < margin || ndx > width - margin {
+            if (ndx < margin && step < 0.0) || (ndx > width - margin && step > 0.0) {
                 if fall_chance > 0.0 && world.rng.chance(fall_chance) {
                     b.support = None;
                     b.vx = 70.0f32.copysign(step);
@@ -964,6 +965,24 @@ mod tests {
         assert!(p.h.windows(2).all(|w| (w[1] - w[0]).abs() <= REPOSE * 3.0));
         let removed = p.wipe(500.0, 0.0, &[(150.0, 500.0 - p.max())], 20.0);
         assert!(!removed.is_empty());
+    }
+
+    #[test]
+    fn walkers_past_the_margin_can_step_back_in() {
+        let mut w = world();
+        let id = w.add_body(995.0, 800.0, vec![10.0], Kind::Ball);
+        let i = w.body_index(id).unwrap();
+        let mut b = w.bodies.remove(i);
+        b.support = Some(Support::Ground);
+        assert!(
+            !move_along(&mut w, &mut b, 1.0, 18.0, 0.0),
+            "can't go further out"
+        );
+        assert!(
+            move_along(&mut w, &mut b, -1.0, 18.0, 0.0),
+            "can step back in"
+        );
+        assert_eq!(b.x, 994.0);
     }
 
     #[test]
