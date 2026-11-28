@@ -8,6 +8,8 @@ pub mod leaves;
 pub mod rain;
 pub mod snow;
 pub mod snowfolk;
+pub mod spring;
+pub mod springfolk;
 
 use self::core::{BodyId, Pile, Win, World};
 use crate::config::{Config, ModeKind};
@@ -23,18 +25,24 @@ pub enum Event {
     Lightning,
     Gust,
     Aurora(f32),
+    /// A spring sun-shower of this many seconds is starting.
+    Shower(f32),
+    /// A rainbow of this many seconds is appearing.
+    Rainbow(f32),
 }
 
 pub enum ModeSim {
     Snow(snow::SnowSim),
     Rain(rain::RainSim),
     Leaves(leaves::LeavesSim),
+    Spring(spring::SpringSim),
 }
 
 pub enum ModeCtl {
     Snow(snow::SnowCtl),
     Rain(rain::RainCtl),
     Leaves(leaves::LeavesCtl),
+    Spring(spring::SpringCtl),
 }
 
 pub struct Monitor {
@@ -76,6 +84,7 @@ impl Engine {
             ModeKind::Snow => ModeCtl::Snow(snow::SnowCtl::new(&cfg)),
             ModeKind::Rain => ModeCtl::Rain(rain::RainCtl::new(&cfg)),
             ModeKind::Leaves => ModeCtl::Leaves(leaves::LeavesCtl::new(&cfg)),
+            ModeKind::Spring => ModeCtl::Spring(spring::SpringCtl::new(&cfg)),
         };
         Engine {
             wind: cfg.wind,
@@ -110,6 +119,7 @@ impl Engine {
             ModeKind::Snow => ModeSim::Snow(snow::SnowSim::new(&mut world, &self.cfg)),
             ModeKind::Rain => ModeSim::Rain(rain::RainSim::new(&mut world, &self.cfg)),
             ModeKind::Leaves => ModeSim::Leaves(leaves::LeavesSim::new(&mut world, &self.cfg)),
+            ModeKind::Spring => ModeSim::Spring(spring::SpringSim::new(&mut world, &self.cfg)),
         };
         self.monitors.push(Monitor {
             name: name.to_string(),
@@ -293,12 +303,14 @@ impl Engine {
                 if near(a) || near(b) {
                     let got = match &mut m.sim {
                         ModeSim::Leaves(s) => s.wipe(w, a, b, dt, r),
+                        ModeSim::Spring(s) => s.wipe(w, a, b, dt, r),
                         _ => w.wipe(a, b, dt, r),
                     };
                     if got > 0.0 {
                         match &mut self.ctl {
                             ModeCtl::Snow(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Leaves(c) => c.on_wiped(now, mi, got),
+                            ModeCtl::Spring(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Rain(_) => {}
                         }
                     }
@@ -309,6 +321,7 @@ impl Engine {
                 ModeSim::Snow(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Rain(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Leaves(s) => s.step(w, cfg, dt, tf, self.wind, now),
+                ModeSim::Spring(s) => s.step(w, cfg, dt, tf, self.wind, now),
             }
             self.events.append(&mut w.events);
         }
@@ -320,6 +333,9 @@ impl Engine {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
             ModeCtl::Leaves(c) => {
+                c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
+            }
+            ModeCtl::Spring(c) => {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
         }
@@ -342,6 +358,7 @@ impl Engine {
             ModeSim::Snow(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Rain(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Leaves(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
+            ModeSim::Spring(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
     }
 
@@ -485,6 +502,7 @@ impl Engine {
             ModeSim::Snow(s) => s.on_click(&mut m.world, cfg, id, now),
             ModeSim::Rain(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Leaves(s) => s.on_click(&mut m.world, id, now),
+            ModeSim::Spring(s) => s.on_click(&mut m.world, id, now),
         }
     }
 

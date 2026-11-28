@@ -120,11 +120,7 @@ impl Gate {
                     .filter(|l| !l.trim_start().starts_with("mode"))
                     .collect::<Vec<_>>()
                     .join("\n"),
-                match m {
-                    ModeKind::Snow => "snow",
-                    ModeKind::Rain => "rain",
-                    ModeKind::Leaves => "leaves",
-                }
+                m.name()
             ))?;
         }
         Ok(cfg)

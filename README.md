@@ -1,15 +1,15 @@
-# hyprseasons ❄️🌧️🍂
+# hyprseasons ❄️🌧️🍂🌸
 
 Cozy, interactive weather for your [Hyprland](https://hyprland.org) desktop.
 
 Snow piles up on top of your windows and you can wipe it off with the cursor,
 roll it into snowballs and build snowmen. Or switch to a cute thunderstorm with
-puddles, frogs and a rubber duck, or to an autumn day with a hedgehog trundling
-through leaf piles. It can mirror the weather on your PC lights through
+puddles, frogs and a rubber duck, to an autumn day with a hedgehog trundling
+through leaf piles, or to a spring picnic under falling cherry blossoms. It can mirror the weather on your PC lights through
 [OpenRGB](https://openrgb.org) too.
 
 <!-- Record a short clip of each season and drop them here:
-![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) -->
+![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) ![spring](docs/spring.gif) -->
 
 It runs as a small Rust daemon that draws on a click-through overlay with the
 GPU, using about 3% of one CPU core.
@@ -53,6 +53,25 @@ GPU, using about 3% of one CPU core.
   It naps in big piles.
 - **Gusts** swirl everything, **acorns** drop, **mushrooms** sprout, and a
   **squirrel** drops by to steal acorns.
+
+### 🌸 Spring (`mode = "spring"`)
+- Sakura petals (and the odd whole blossom) flutter down into soft pink piles.
+  Sweep the cursor through them to swirl them up, and draw a circle to gather
+  them into a **petal heart** that floats up and pops.
+- A little **garden** sprouts along window tops and the bottom of the screen:
+  tulips, daisies and bluebells go from sprout to bud to bloom. Click a bud to
+  make it bloom.
+- **Paper lanterns** hang along window tops. Brush past one to set it swinging.
+- Now and then a gentle **sun-shower** passes, followed by a **rainbow**.
+- **Butterflies** perch on flowers and windows, circle a resting cursor, and
+  loop-the-loop when clicked. A fuzzy **bumblebee** visits the blooms and gets
+  dizzy when clicked.
+- A **mama duck** parades along the bottom with her **ducklings**. Pick a
+  duckling up and drop it elsewhere and it hurries back into line.
+- A **kitten** naps in the petals, pounces at a wiggling cursor or a passing
+  petal, and purrs (with hearts) if you rest the cursor on it.
+- A **shiba inu** trots about and sits for a resting cursor, tail wagging.
+  Click it for the **zoomies**, then it flops down happily.
 
 Everything you can click or drag catches the mouse. Every other click goes
 straight through to your windows. Fullscreen windows (games, videos) hide the
@@ -100,11 +119,11 @@ hyprseasons picks its config in this order:
    are left alone.
 3. `~/.config/hyprseasons/config.toml`. Start from
    [`examples/config.toml`](examples/config.toml) and set `mode` to `snow`,
-   `rain`, `leaves` or `off`.
+   `rain`, `leaves`, `spring` or `off`.
 
 ### HyDE themes
 
-`themes/` has three ready-made theme **recipes**. Each one builds a full HyDE
+`themes/` has four ready-made theme **recipes**. Each one builds a full HyDE
 theme from a base theme you already have, and gathers wallpapers from your
 other installed themes:
 
@@ -113,6 +132,7 @@ other installed themes:
 | **Winter Frost** | Eternal Arctic | snow |
 | **Pitter Patter** | Catppuccin Mocha | rain |
 | **Hedgehog Hollow** | Gruvbox Retro | leaves |
+| **Sakura Picnic** | Material Sakura | spring |
 
 ```sh
 hyprseasons make-theme themes/winter-frost     # or: ./scripts/install.sh --themes
@@ -147,6 +167,8 @@ profile, and puts it back when the weather stops.
   twinkles and the aurora.
 - **Rain**: raindrops and ripples, with a strobe on lightning.
 - **Leaves**: drifting multicoloured leaves, with a rustle on gusts.
+- **Spring**: drifting pink petals, lantern-glow on single LEDs, glinting
+  droplets during a shower and a rainbow wave afterwards.
 
 Use `exclude = ["Corsair"]` for devices another program controls, and
 `reverse = [...]` for strips that run the wrong way.
@@ -159,14 +181,14 @@ These are the ones you're most likely to tweak:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `snow` | `snow`, `rain`, `leaves` or `off` |
+| `mode` | `snow` | `snow`, `rain`, `leaves`, `spring` or `off` |
 | `density` | `1.0` | how much is falling |
 | `wind` | per mode | sideways drift (px/s) |
 | `accumulation_rate` | `1.0` | pile and puddle growth speed |
 | `max_pile_window` / `max_pile_ground` | per mode | pile heights (px) |
 | `fps` | `60` | frame rate cap |
 | `monitors` | `[]` | limit to these outputs |
-| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `aurora`, `fairy_lights`, … |
+| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `aurora`, `lanterns`, … |
 
 ## Troubleshooting
 
@@ -190,7 +212,7 @@ heightmaps.
 
 ```
 src/
-  sim/      core physics + snow, snowfolk, rain, leaves
+  sim/      core physics + snow, snowfolk, rain, leaves, spring, springfolk
   sprites/  every critter and prop, painted with tiny-skia
   render/   wgpu pipelines (sprites, piles) and the frame format
   wl.rs     Wayland: layer surfaces, pointer, frame loop

@@ -84,7 +84,7 @@ pub struct PileVert {
     pub grad: f32,
     pub col_top: [f32; 4],
     pub col_bot: [f32; 4],
-    /// x: style (0 snow, 1 water, 2 leaves), y: column height, z/w: unused
+    /// x: style (0 snow, 1 water, 2 leaves, 3 petals), y: column height, z/w: unused
     pub style: [f32; 4],
 }
 
@@ -93,6 +93,7 @@ pub enum PileStyle {
     Snow,
     Water,
     Leaves,
+    Petals,
 }
 
 #[derive(Default)]
@@ -102,7 +103,7 @@ pub struct Frame {
     pub piles: Vec<PileVert>,
     /// Drawn after the piles.
     pub front: Vec<Inst>,
-    /// Leaf litter tile for leaves piles.
+    /// Litter tile for leaves and petal piles.
     pub litter: Option<Region>,
 }
 
@@ -152,7 +153,7 @@ impl Frame {
         }
         // smooth for a soft silhouette (leaves get a bumpier edge)
         let kernel: &[f32] = match style {
-            PileStyle::Leaves => &[1.0, 2.0, 3.0, 2.0, 1.0],
+            PileStyle::Leaves | PileStyle::Petals => &[1.0, 2.0, 3.0, 2.0, 1.0],
             _ => &[1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0],
         };
         let ksum: f32 = kernel.iter().sum();
@@ -174,12 +175,14 @@ impl Frame {
             PileStyle::Snow => 0.0,
             PileStyle::Water => 1.0,
             PileStyle::Leaves => 2.0,
+            PileStyle::Petals => 3.0,
         };
         let bump = |i: usize, h: f32| -> f32 {
-            if style == PileStyle::Leaves {
+            if matches!(style, PileStyle::Leaves | PileStyle::Petals) {
                 // deterministic per column so it doesn't shimmer
                 let v = ((i as u32).wrapping_mul(2654435761) >> 16) as f32 / 65535.0;
-                (v * 3.2 - 1.6) * (h / 6.0).clamp(0.0, 1.0)
+                let k = if style == PileStyle::Leaves { 1.6 } else { 0.8 };
+                (v * 2.0 * k - k) * (h / 6.0).clamp(0.0, 1.0)
             } else {
                 0.0
             }

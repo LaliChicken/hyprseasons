@@ -14,6 +14,12 @@ pub enum Kind {
     Hedgehog(Hedgehog),
     Squirrel(Squirrel),
     Acorn(Acorn),
+    Flower(Flower),
+    Butterfly(Butterfly),
+    Bee(Bee),
+    Duckling(Duckling),
+    Kitten(Kitten),
+    Shiba(Shiba),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -126,4 +132,127 @@ pub struct Squirrel {
 pub struct Acorn {
     pub bounced: bool,
     pub roll: f32,
+}
+
+// ───────────── spring ─────────────
+
+#[derive(Clone, Debug)]
+pub struct Flower {
+    /// Window it grows on (None = the ground).
+    pub addr: Option<String>,
+    pub dx: f32,
+    pub kind: usize,
+    /// 0..1 sprout, 1..2 bud, 2 bloom.
+    pub growth: f32,
+    pub phase: f32,
+    pub wiggle: f32,
+}
+
+impl Flower {
+    pub fn stage(&self) -> usize {
+        (self.growth as usize).min(2)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FlyState {
+    Wander,
+    Perch,
+    Circle,
+    Loop,
+    Flee,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PerchOn {
+    Flower(u64),
+    Win(String, f32),
+}
+
+#[derive(Clone, Debug)]
+pub struct Butterfly {
+    pub scheme: usize,
+    pub state: FlyState,
+    pub facing: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub target: (f32, f32),
+    pub perch: Option<PerchOn>,
+    pub until: f64,
+    pub phase: f32,
+    pub orbit: f32,
+    pub loop_from: (f32, f32),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BeeState {
+    Fly,
+    Hover,
+    Dizzy,
+}
+
+#[derive(Clone, Debug)]
+pub struct Bee {
+    pub state: BeeState,
+    pub facing: f32,
+    pub target: (f32, f32),
+    pub flower: Option<u64>,
+    pub until: f64,
+    pub phase: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Duckling {
+    pub mama: bool,
+    /// Place in the line (1 = right behind mama).
+    pub slot: usize,
+    /// Mama's body id.
+    pub family: u64,
+    pub facing: f32,
+    pub stop_until: f64,
+    pub next_stop: f64,
+    pub quack_until: f64,
+    pub hurry: bool,
+    /// Mama only: where she has walked, newest first.
+    pub trail: std::collections::VecDeque<f32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum KitState {
+    Sleep,
+    Sit,
+    Pounce,
+    Purr,
+    Walk,
+}
+
+#[derive(Clone, Debug)]
+pub struct Kitten {
+    pub facing: f32,
+    pub state: KitState,
+    pub last_play: f64,
+    pub next_pounce: f64,
+    pub next_heart: f64,
+    pub nap_at: Option<f32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ShibaState {
+    Trot,
+    Sit,
+    Zoom,
+    Flop,
+    Woof,
+}
+
+#[derive(Clone, Debug)]
+pub struct Shiba {
+    pub facing: f32,
+    pub state: ShibaState,
+    pub until: f64,
+    pub next_turn: f64,
+    pub next_woof: f64,
+    pub next_hop: f64,
+    pub kick_t: f32,
+    pub rolling: bool,
 }

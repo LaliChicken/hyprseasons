@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- New season: **spring** (`mode = "spring"`, theme recipe **Sakura Picnic**).
+  Sakura petals pile up softly; draw a circle to make a petal heart. A garden
+  grows and blooms on window tops, paper lanterns sway, sun-showers end in
+  rainbows, and there are butterflies, a bumblebee, a duck family, a kitten and
+  a shiba inu to play with. OpenRGB gets petals, lantern glow and a rainbow.
+- Every sprite redrawn in a softer, rounder, cuter style (shaded shapes, glossy
+  eyes, blush) — `hyprseasons sprite-sheet out.png` renders them all.
+
 ## 0.1.0 — 2026-11-27
 
 First release: a Rust rewrite of a Python prototype.

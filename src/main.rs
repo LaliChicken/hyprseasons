@@ -28,7 +28,7 @@ pub fn wall_clock() -> f64 {
 }
 
 const HELP: &str = "\
-hyprseasons — cozy weather for Hyprland (snow, rain & thunder, autumn leaves)
+hyprseasons — cozy weather for Hyprland (snow, rain & thunder, autumn leaves, spring blossoms)
 
 USAGE:
     hyprseasons [OPTIONS]            run the daemon
@@ -46,7 +46,7 @@ COMMANDS:
 
 OPTIONS:
     -c, --config <FILE>   always use this config (ignores HyDE themes)
-    -m, --mode <MODE>     force snow | rain | leaves
+    -m, --mode <MODE>     force snow | rain | leaves | spring
     -d, --debug           log every click on the overlay
     -h, --help            this help
     -V, --version         version

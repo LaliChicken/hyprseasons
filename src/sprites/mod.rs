@@ -5,6 +5,7 @@ pub mod painter;
 pub mod rain;
 pub mod sheet;
 pub mod snow;
+pub mod spring;
 pub mod text;
 
 use painter::Painter;

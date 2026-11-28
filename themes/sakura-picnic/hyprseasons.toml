@@ -1,0 +1,40 @@
+# hyprseasons: Sakura Picnic — a cute spring of cherry blossoms.
+# Apply changes with `hyprseasons reload`.
+
+mode = "spring"
+
+density = 1.0              # amount of falling petals (1.0 ≈ 190 on a 3440x1440 screen)
+wind = 14.0                # gentle drift (negative blows left)
+accumulation_rate = 1.0    # how fast petal piles grow
+max_pile_window = 16.0     # petal pile height on top of windows, px
+max_pile_ground = 24.0     # petal pile height along the bottom of the screen, px
+brush_radius = 24.0        # sweep the cursor through petals to swirl them up
+fps = 60
+
+petal_colors = ["#ffd1dc", "#ffb7c9", "#fbe4ea", "#ff9eb8", "#fff2f5"]
+
+petal_hearts = true        # draw a circle through petals: they gather into a heart that floats up and pops
+garden = true              # tulips, daisies and bluebells sprout and bloom (click a bud to make it bloom)
+lanterns = true            # paper lanterns along window tops (brush past one to set it swinging)
+showers = true             # a gentle sun-shower now and then, followed by a rainbow
+shower_interval = [300.0, 600.0]  # seconds between showers
+
+butterflies = 3            # they perch on flowers & windows, circle a resting cursor, loop when clicked
+bee = true                 # buzzes from bloom to bloom; click it and it gets dizzy
+ducklings = 3              # a mama duck parades along the bottom with this many ducklings (0 = none)
+kitten = true              # naps in the petals; pounces at a wiggling cursor; rest the cursor on it to hear it purr
+shiba = true               # trots about, sits for a resting cursor; click it for the zoomies
+
+monitors = []              # e.g. ["DP-1"]; empty = all monitors
+
+# Soft sakura-pink PC lighting with petals drifting down (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#ff9ec4"
+petal_colors = ["#ffb7c9", "#ff8fb1", "#fff0f5", "#ffc8dd"]
+shower_color = "#a8d8ff"   # droplets glinting during a shower
+rainbow = true             # a rainbow wave across every device after a shower
+fairy = true               # single-LED zones glow like the paper lanterns
+fps = 20
+exclude = []
+reverse = []

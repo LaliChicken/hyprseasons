@@ -58,6 +58,19 @@ gust_interval = [40.0, 90.0]
 squirrel_interval = [120.0, 240.0]
 acorn_interval = [30.0, 60.0]
 
+# spring
+petal_colors = ["#ffd1dc", "#ffb7c9", "#fbe4ea", "#ff9eb8", "#fff2f5"]
+petal_hearts = true
+garden = true
+lanterns = true
+showers = true
+shower_interval = [300.0, 600.0]
+butterflies = 3
+bee = true
+ducklings = 3
+kitten = true
+shiba = true
+
 [rgb]
 enabled = false
 fps = 20
@@ -73,6 +86,9 @@ drop_color = "#d9f1ff"
 flash_color = "#efe6ff"
 leaf_colors = ["#cc241d", "#fabd2f", "#98971a", "#d65d0e", "#fe8019"]
 gust_color = "#fabd2f"
+petal_colors = ["#ffb7c9", "#ff8fb1", "#fff0f5", "#ffc8dd"]
+shower_color = "#a8d8ff"
+rainbow = true
 "##;
 
 const RAIN: &str = r##"
@@ -93,11 +109,21 @@ brush_radius = 24.0
 color = "#ff8a1f"
 "##;
 
+const SPRING: &str = r##"
+wind = 14.0
+max_pile_window = 16.0
+max_pile_ground = 24.0
+brush_radius = 24.0
+[rgb]
+color = "#ff9ec4"
+"##;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModeKind {
     Snow,
     Rain,
     Leaves,
+    Spring,
 }
 
 impl ModeKind {
@@ -106,7 +132,17 @@ impl ModeKind {
             "snow" | "winter" => Some(ModeKind::Snow),
             "rain" | "storm" | "thunder" => Some(ModeKind::Rain),
             "leaves" | "autumn" | "fall" => Some(ModeKind::Leaves),
+            "spring" | "sakura" | "blossom" => Some(ModeKind::Spring),
             _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            ModeKind::Snow => "snow",
+            ModeKind::Rain => "rain",
+            ModeKind::Leaves => "leaves",
+            ModeKind::Spring => "spring",
         }
     }
 }
@@ -127,6 +163,9 @@ pub struct RgbConfig {
     pub flash_color: String,
     pub leaf_colors: Vec<String>,
     pub gust_color: String,
+    pub petal_colors: Vec<String>,
+    pub shower_color: String,
+    pub rainbow: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -178,6 +217,18 @@ pub struct Config {
     pub gust_interval: [f32; 2],
     pub squirrel_interval: [f32; 2],
     pub acorn_interval: [f32; 2],
+    // spring
+    pub petal_colors: Vec<String>,
+    pub petal_hearts: bool,
+    pub garden: bool,
+    pub lanterns: bool,
+    pub showers: bool,
+    pub shower_interval: [f32; 2],
+    pub butterflies: u32,
+    pub bee: bool,
+    pub ducklings: u32,
+    pub kitten: bool,
+    pub shiba: bool,
     pub rgb: RgbConfig,
 }
 
@@ -210,6 +261,7 @@ impl Config {
             ModeKind::Snow => "",
             ModeKind::Rain => RAIN,
             ModeKind::Leaves => LEAVES,
+            ModeKind::Spring => SPRING,
         };
         merge(
             &mut t,
@@ -230,18 +282,13 @@ impl Config {
 
     #[cfg(test)]
     pub fn defaults(mode: ModeKind) -> Config {
-        let m = match mode {
-            ModeKind::Snow => "snow",
-            ModeKind::Rain => "rain",
-            ModeKind::Leaves => "leaves",
-        };
-        Config::from_str(&format!("mode = \"{m}\"")).expect("defaults")
+        Config::from_str(&format!("mode = \"{}\"", mode.name())).expect("defaults")
     }
 }
 
 /// Make the user-friendly: accept `fps = 60.0` or `wind = 12` interchangeably.
 fn normalise(v: toml::Value) -> toml::Value {
-    const INTS: &[&str] = &["fps", "clouds", "frogs", "port"];
+    const INTS: &[&str] = &["fps", "clouds", "frogs", "port", "butterflies", "ducklings"];
     fn walk(key: &str, v: toml::Value) -> toml::Value {
         match v {
             toml::Value::Table(t) => toml::Value::Table(
@@ -273,6 +320,11 @@ mod tests {
         assert_eq!(r.rgb.color, "#8c9cff");
         let l = Config::defaults(ModeKind::Leaves);
         assert_eq!(l.max_pile_ground, 34.0);
+        let p = Config::defaults(ModeKind::Spring);
+        assert_eq!(p.max_pile_window, 16.0);
+        assert_eq!(p.ducklings, 3);
+        assert_eq!(p.rgb.color, "#ff9ec4");
+        assert_eq!(ModeKind::parse("Sakura"), Some(ModeKind::Spring));
     }
 
     #[test]
@@ -287,6 +339,22 @@ mod tests {
         assert!(c.rgb.enabled);
         assert_eq!(c.rgb.color, "#8c9cff");
         assert_eq!(c.rgb.exclude, vec!["Corsair".to_string()]);
+    }
+
+    #[test]
+    fn shipped_configs_parse() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = vec![root.join("examples/config.toml")];
+        for e in std::fs::read_dir(root.join("themes")).unwrap() {
+            files.push(e.unwrap().path().join("hyprseasons.toml"));
+        }
+        assert!(files.len() >= 5);
+        for f in files {
+            let c = Config::load(&f).unwrap_or_else(|e| panic!("{}: {e:#}", f.display()));
+            assert!(ModeKind::parse(&c.mode).is_some(), "{}", f.display());
+        }
+        let sp = Config::load(&root.join("themes/sakura-picnic/hyprseasons.toml")).unwrap();
+        assert_eq!(sp.mode_kind(), ModeKind::Spring);
     }
 
     #[test]

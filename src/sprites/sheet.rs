@@ -102,6 +102,54 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
         text::word("oof! achoo! z", 12.0, (0.98, 0.95, 0.85)),
     ));
     out.push(("autumn critters", h));
+    use super::spring as sp;
+    let pinks = [
+        (1.0, 0.8, 0.86),
+        (1.0, 0.7, 0.8),
+        (0.98, 0.9, 0.93),
+        (1.0, 0.62, 0.74),
+        (1.0, 0.95, 0.97),
+    ];
+    let mut s = vec![];
+    for (k, c) in pinks.iter().take(sp::PETALS).enumerate() {
+        s.push((format!("petal {k}"), sp::petal(k, *c)));
+    }
+    s.push(("blossom".into(), sp::blossom(pinks[0])));
+    s.push(("heart".into(), sp::heart((1.0, 0.55, 0.7))));
+    s.push(("litter".into(), sp::petal_litter(&pinks)));
+    for kind in 0..5 {
+        for stage in 0..3 {
+            if kind > 0 && stage == 0 {
+                continue;
+            }
+            s.push((format!("f{kind}.{stage}"), sp::flower(kind, stage)));
+        }
+    }
+    s.push(("lantern".into(), sp::lantern(sp::LANTERNS[0], 1.0)));
+    s.push(("dim".into(), sp::lantern(sp::LANTERNS[1], 0.3)));
+    s.push(("petal heart".into(), sp::petal_heart(&pinks)));
+    s.push(("rainbow".into(), sp::rainbow(200, 72)));
+    out.push(("spring", s));
+    let mut f = vec![];
+    for wing in 0..3 {
+        f.push((format!("fly {wing}"), sp::butterfly(wing, wing, 1.0)));
+    }
+    f.push(("bee".into(), sp::bee(0, false, 1.0)));
+    f.push(("bee dizzy".into(), sp::bee(1, true, 1.0)));
+    f.push(("star".into(), sp::dizzy_star()));
+    for pose in ["walk1", "quack"] {
+        f.push((format!("mama {pose}"), sp::duck(true, pose, 1.0)));
+    }
+    for pose in ["walk1", "walk2", "quack"] {
+        f.push((format!("baby {pose}"), sp::duck(false, pose, 1.0)));
+    }
+    for pose in ["sleep", "sit", "pounce", "purr"] {
+        f.push((format!("kit {pose}"), sp::kitten(pose, 1.0)));
+    }
+    for pose in ["walk1", "walk2", "sit1", "sit2", "zoom", "flop"] {
+        f.push((format!("shiba {pose}"), sp::shiba(pose, 1.0)));
+    }
+    out.push(("spring folk", f));
     out
 }
 

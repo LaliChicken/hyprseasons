@@ -267,6 +267,7 @@ enum Fx {
     Snow,
     Rain,
     Leaves,
+    Spring,
 }
 
 struct Flake {
@@ -330,17 +331,20 @@ impl ZoneFx {
     ) -> Vec<f32> {
         let n = self.n;
         let mut out = vec![0.0f32; n];
-        let leaves = self.fx == Fx::Leaves;
+        // leaves and petals are multicoloured and pile up gently
+        let leaves = matches!(self.fx, Fx::Leaves | Fx::Spring);
         let rain = self.fx == Fx::Rain;
         if let Some((hgt, wid, mp)) = self.matrix.clone() {
             let rate = match self.fx {
                 Fx::Leaves => 0.07,
+                Fx::Spring => 0.09,
                 Fx::Rain => 0.45,
                 Fx::Snow => 0.12,
             };
             if rng.chance(dt * wid as f32 * rate) {
                 let speed = match self.fx {
                     Fx::Leaves => rng.range(1.0, 2.0),
+                    Fx::Spring => rng.range(0.8, 1.6),
                     Fx::Rain => rng.range(8.0, 13.0),
                     Fx::Snow => rng.range(2.0, 4.0),
                 };
@@ -420,6 +424,12 @@ impl ZoneFx {
             self.colors = leaves.then_some(cols);
         } else if n >= 4 {
             let (rate, lo, hi, width) = match self.fx {
+                Fx::Spring => (
+                    (n as f32 * 0.03).max(0.4),
+                    n as f32 / 6.0,
+                    n as f32 / 3.5,
+                    1.5,
+                ),
                 Fx::Leaves => (
                     (n as f32 * 0.025).max(0.35),
                     n as f32 / 5.0,
@@ -469,6 +479,23 @@ impl ZoneFx {
             }
             self.colors = leaves.then_some(cols);
         } else {
+            if self.fx == Fx::Spring && self.fairy {
+                // paper lanterns, glowing in time with the ones on screen
+                let ids: Vec<usize> = (0..n).map(|k| self.start + k).collect();
+                let lc = crate::sprites::spring::LANTERNS;
+                self.colors = Some(
+                    ids.iter()
+                        .map(|i| {
+                            let c = lc[i % lc.len()];
+                            [c.0, c.1, c.2]
+                        })
+                        .collect(),
+                );
+                return ids
+                    .iter()
+                    .map(|&i| crate::sim::spring::lantern_level(i, wall))
+                    .collect();
+            }
             if self.fx == Fx::Snow && self.fairy {
                 // fairy lights, twinkling in sync with the ones on screen
                 let ids: Vec<usize> = (0..n).map(|k| self.start + k).collect();
@@ -499,6 +526,16 @@ impl ZoneFx {
         }
         out
     }
+}
+
+/// A soft, pastel rainbow colour for hue 0..1.
+fn pastel_hue(h: f32) -> [f32; 3] {
+    let k = |n: f32| {
+        let k = (n + h * 6.0) % 6.0;
+        1.0 - (k.min(4.0 - k).clamp(0.0, 1.0))
+    };
+    let (r, g, b) = (k(5.0), k(3.0), k(1.0));
+    [0.45 + 0.55 * r, 0.45 + 0.55 * g, 0.45 + 0.55 * b]
 }
 
 // ───────────────────────────── thread ─────────────────────────────
@@ -645,20 +682,28 @@ impl Worker {
             ModeKind::Snow => Fx::Snow,
             ModeKind::Rain => Fx::Rain,
             ModeKind::Leaves => Fx::Leaves,
+            ModeKind::Spring => Fx::Spring,
         };
         let base = rgb(&self.cfg.color);
         let accent = rgb(match self.mode {
             ModeKind::Snow => &self.cfg.snow_color,
             ModeKind::Rain => &self.cfg.drop_color,
             ModeKind::Leaves => &self.cfg.gust_color,
+            ModeKind::Spring => self
+                .cfg
+                .petal_colors
+                .first()
+                .unwrap_or(&self.cfg.snow_color),
         });
         let flash_col = rgb(&self.cfg.flash_color);
         let gust_col = rgb(&self.cfg.gust_color);
-        let palette: Vec<[f32; 3]> = if self.mode == ModeKind::Leaves {
-            self.cfg.leaf_colors.iter().map(|x| rgb(x)).collect()
-        } else {
-            vec![accent]
+        let palette: Vec<[f32; 3]> = match self.mode {
+            ModeKind::Leaves => self.cfg.leaf_colors.iter().map(|x| rgb(x)).collect(),
+            ModeKind::Spring => self.cfg.petal_colors.iter().map(|x| rgb(x)).collect(),
+            _ => vec![accent],
         };
+        let shower_col = rgb(&self.cfg.shower_color);
+        let rainbow_on = self.cfg.rainbow;
         let aurora: Vec<[f32; 3]> = self.cfg.aurora_colors.iter().map(|x| rgb(x)).collect();
         let mut rng = Rng::from_time();
         let setup = |c: &mut Client,
@@ -700,6 +745,8 @@ impl Worker {
             None::<Instant>,
             1.0f32,
         );
+        let (mut shower_at, mut shower_len) = (None::<Instant>, 1.0f32);
+        let (mut rainbow_at, mut rainbow_len) = (None::<Instant>, 1.0f32);
         let wall0 = crate::wall_clock();
         loop {
             match self
@@ -714,6 +761,14 @@ impl Worker {
                     Event::Aurora(len) => {
                         aurora_at = Some(Instant::now());
                         aurora_len = len;
+                    }
+                    Event::Shower(len) => {
+                        shower_at = Some(Instant::now());
+                        shower_len = len;
+                    }
+                    Event::Rainbow(len) => {
+                        rainbow_at = Some(Instant::now());
+                        rainbow_len = len;
                     }
                 },
                 Err(_) => {}
@@ -731,6 +786,14 @@ impl Worker {
                     Ok(Msg::Event(Event::Aurora(len))) => {
                         aurora_at = Some(Instant::now());
                         aurora_len = len;
+                    }
+                    Ok(Msg::Event(Event::Shower(len))) => {
+                        shower_at = Some(Instant::now());
+                        shower_len = len;
+                    }
+                    Ok(Msg::Event(Event::Rainbow(len))) => {
+                        rainbow_at = Some(Instant::now());
+                        rainbow_len = len;
                     }
                     Err(TryRecvError::Empty) => break,
                 }
@@ -761,6 +824,22 @@ impl Worker {
             });
             let gage = gust_at.map_or(9.0, |g| (now - g).as_secs_f32());
             let aage = aurora_at.map_or(1e9, |g| (now - g).as_secs_f32());
+            let shower = shower_at.map_or(0.0, |g| {
+                let a = (now - g).as_secs_f32();
+                if a < shower_len {
+                    (a / shower_len * std::f32::consts::PI).sin()
+                } else {
+                    0.0
+                }
+            });
+            let rainbow = rainbow_at.map_or(0.0, |g| {
+                let a = (now - g).as_secs_f32();
+                if rainbow_on && a < rainbow_len {
+                    (a / 4.0).min(1.0) * ((rainbow_len - a) / 8.0).min(1.0) * 0.8
+                } else {
+                    0.0
+                }
+            });
             for dev in &mut devs {
                 let slow = matches!(dev.d.kind, 0..=2); // motherboard, DRAM, GPU over i2c
                 if now < dev.next && bolt < 0.01 && gage >= 1.0 {
@@ -798,10 +877,27 @@ impl Worker {
                         }
                     }
                 }
+                if rainbow > 0.0 && n > 0 {
+                    for (k, b) in bases.iter_mut().enumerate() {
+                        let hue = (k as f32 / n as f32 + t * 0.08).fract();
+                        let rb = pastel_hue(hue);
+                        for ch in 0..3 {
+                            b[ch] = b[ch] * (1.0 - rainbow) + rb[ch] * rainbow;
+                        }
+                    }
+                }
                 let cols: Vec<[u8; 3]> = (0..n)
                     .map(|k| {
                         let mut i = inten[k].max(flash);
                         let mut a = acc[k];
+                        if shower > 0.0 {
+                            // little droplets glinting here and there
+                            let drop = (k as f32 * 7.31 + t * 9.0).sin().max(0.0).powi(16) * shower;
+                            if drop > i {
+                                i = drop;
+                                a = shower_col;
+                            }
+                        }
                         if gage < 1.0 {
                             let wave = (-(((k as f32 / n.max(1) as f32) - gage / 0.8) / 0.12)
                                 .powi(2))
@@ -923,7 +1019,7 @@ mod tests {
             start: 2,
             matrix: None,
         };
-        for fx in [Fx::Snow, Fx::Rain, Fx::Leaves] {
+        for fx in [Fx::Snow, Fx::Rain, Fx::Leaves, Fx::Spring] {
             let mut a = ZoneFx::new(&kb, false, fx, true, &mut rng);
             let mut b = ZoneFx::new(&strip, false, fx, true, &mut rng);
             let mut c = ZoneFx::new(&one, false, fx, true, &mut rng);

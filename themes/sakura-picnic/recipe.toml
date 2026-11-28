@@ -1,0 +1,24 @@
+# Built by: hyprseasons make-theme themes/sakura-picnic
+name = "Sakura Picnic"
+base = "Material Sakura"
+
+set = [
+  ["col.active_border", "rgba(ff9ec4ff) rgba(ffc8a8ff) 45deg # sakura to peach"],
+  ["col.inactive_border", "rgba(56949fcc) rgba(9ccfd8cc) 45deg"],
+  ["col.border_active", "rgba(ff9ec4ff) rgba(ffc8a8ff) 45deg"],
+  ["col.border_inactive", "rgba(56949fcc) rgba(9ccfd8cc) 45deg"],
+  ["col.border_locked_active", "rgba(ff9ec4ff) rgba(ffc8a8ff) 45deg"],
+  ["col.border_locked_inactive", "rgba(56949fcc) rgba(9ccfd8cc) 45deg"],
+]
+
+wallpapers = [
+  "Cat Latte/flower.jpg",
+  "Pixel Dream/sakura.jpg",
+  "Cat Latte/totoro.png",
+  "Pixel Dream/ghibli_1.jpg",
+  "Rosé Pine/japan_tower_pink.jpg",
+  "Rosé Pine/mountain_dragon_pink.jpg",
+  "Eternal Arctic/ign_sunGarden.png",
+  "Material Sakura/material_pastel_1.jpg",
+  "Cat Latte/sakura_zenitsu.jpg",
+]

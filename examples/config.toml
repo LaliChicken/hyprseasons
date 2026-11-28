@@ -5,7 +5,7 @@
 # The themes/ folder has a complete, commented config for each season — copy
 # one of those over this file for a nicely tuned starting point.
 
-mode = "snow"              # "snow", "rain", "leaves" or "off"
+mode = "snow"              # "snow", "rain", "leaves", "spring" or "off"
 
 # ── shared ──
 density = 1.0              # how much is falling
@@ -45,6 +45,18 @@ footprints = true
 # mushrooms = true
 # rake_piles = true
 # gust_interval = [40.0, 90.0]
+
+# ── spring ──  (mode = "spring")
+# petal_hearts = true
+# garden = true
+# lanterns = true
+# showers = true
+# shower_interval = [300.0, 600.0]
+# butterflies = 3
+# bee = true
+# ducklings = 3
+# kitten = true
+# shiba = true
 
 # ── OpenRGB (optional) ──
 [rgb]

@@ -113,10 +113,17 @@ fn fs_pile(v: PileOut) -> @location(0) vec4<f32> {
         c = mix(c, vec4<f32>(0.94, 0.95, 1.0, 0.85), line);
         return premul(c);
     }
-    // leaves: tiled leaf litter, darker deeper down, warm rim
+    // leaves & petals: tiled litter, darker deeper down, with a rim
     let t = fract(v.screen / u.litter_size);
     let uv = mix(u.litter_uv.xy, u.litter_uv.zw, t);
     var c = textureSample(atlas, samp, uv);
+    if (style > 2.5) {
+        // petals: soft rosy shade underneath, pale glowing rim
+        c = vec4<f32>(mix(c.rgb, vec3<f32>(0.62, 0.32, 0.45) * c.a, v.grad * 0.3), c.a);
+        let glow = rim * step(0.8, h) * 0.6;
+        c = vec4<f32>(mix(c.rgb, vec3<f32>(1.0, 0.96, 0.98) * c.a, glow), c.a);
+        return c;
+    }
     let shade = v.grad * 0.45;
     c = vec4<f32>(mix(c.rgb, vec3<f32>(0.12, 0.06, 0.02) * c.a, shade), c.a);
     let warm = rim * step(1.0, h) * 0.55;
