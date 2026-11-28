@@ -203,9 +203,6 @@ impl Painter {
     pub fn fill_shader(&mut self, s: Shader<'static>) {
         self.fill_src(Src::Shader(s), false);
     }
-    pub fn fill_shader_preserve(&mut self, s: Shader<'static>) {
-        self.fill_src(Src::Shader(s), true);
-    }
     pub fn stroke(&mut self, c: Rgba, width: f32, round: bool) {
         if let Some(path) = self.take_path(false) {
             let paint = self.paint_for(&Src::Solid(c));
@@ -221,7 +218,8 @@ impl Painter {
                 st.line_cap = tiny_skia::LineCap::Round;
                 st.line_join = tiny_skia::LineJoin::Round;
             }
-            self.pm.stroke_path(&path, &paint, &st, self.t, None);
+            self.pm
+                .stroke_path(&path, &paint, &st, Transform::identity(), None); // points are already transformed
         }
     }
     pub fn paint_all(&mut self, src: Src) {
@@ -271,4 +269,229 @@ pub fn radial(
         Transform::identity(),
     )
     .unwrap_or(Shader::SolidColor(color(s[0].1)))
+}
+
+// ───────────────────────────── organic shapes ─────────────────────────────
+
+pub type Pt = (f32, f32);
+
+impl Painter {
+    /// Closed smooth curve through `pts` (Catmull-Rom → cubic Béziers).
+    pub fn blob(&mut self, pts: &[Pt]) {
+        let n = pts.len();
+        if n < 3 {
+            return;
+        }
+        self.new_sub();
+        self.move_to(pts[0].0, pts[0].1);
+        for i in 0..n {
+            let p0 = pts[(i + n - 1) % n];
+            let p1 = pts[i];
+            let p2 = pts[(i + 1) % n];
+            let p3 = pts[(i + 2) % n];
+            let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, p1.1 + (p2.1 - p0.1) / 6.0);
+            let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, p2.1 - (p3.1 - p1.1) / 6.0);
+            self.curve_to(c1.0, c1.1, c2.0, c2.1, p2.0, p2.1);
+        }
+        self.close();
+    }
+
+    /// Open smooth curve through `pts`.
+    pub fn spline(&mut self, pts: &[Pt]) {
+        let n = pts.len();
+        if n < 2 {
+            return;
+        }
+        self.new_sub();
+        self.move_to(pts[0].0, pts[0].1);
+        for i in 0..n - 1 {
+            let p0 = pts[i.saturating_sub(1)];
+            let p1 = pts[i];
+            let p2 = pts[i + 1];
+            let p3 = pts[(i + 2).min(n - 1)];
+            let c1 = (p1.0 + (p2.0 - p0.0) / 6.0, p1.1 + (p2.1 - p0.1) / 6.0);
+            let c2 = (p2.0 - (p3.0 - p1.0) / 6.0, p2.1 - (p3.1 - p1.1) / 6.0);
+            self.curve_to(c1.0, c1.1, c2.0, c2.1, p2.0, p2.1);
+        }
+    }
+
+    /// A stroke that tapers from `w0` to `w1` along a smooth curve (twigs, tails, whiskers).
+    pub fn taper(&mut self, pts: &[Pt], w0: f32, w1: f32, c: Rgba) {
+        let n = pts.len();
+        if n < 2 {
+            return;
+        }
+        // sample the spline densely, then build an outline polygon
+        let mut samples = vec![];
+        for i in 0..n - 1 {
+            let p0 = pts[i.saturating_sub(1)];
+            let p1 = pts[i];
+            let p2 = pts[i + 1];
+            let p3 = pts[(i + 2).min(n - 1)];
+            for k in 0..8 {
+                let t = k as f32 / 8.0;
+                let (t2, t3) = (t * t, t * t * t);
+                let f = |a: f32, b: f32, c: f32, d: f32| {
+                    0.5 * (2.0 * b
+                        + (-a + c) * t
+                        + (2.0 * a - 5.0 * b + 4.0 * c - d) * t2
+                        + (-a + 3.0 * b - 3.0 * c + d) * t3)
+                };
+                samples.push((f(p0.0, p1.0, p2.0, p3.0), f(p0.1, p1.1, p2.1, p3.1)));
+            }
+        }
+        samples.push(pts[n - 1]);
+        let m = samples.len();
+        let mut left = vec![];
+        let mut right = vec![];
+        for i in 0..m {
+            let a = samples[i.saturating_sub(1)];
+            let b = samples[(i + 1).min(m - 1)];
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let len = (dx * dx + dy * dy).sqrt().max(1e-4);
+            let (nx, ny) = (-dy / len, dx / len);
+            let w = (w0 + (w1 - w0) * i as f32 / (m - 1) as f32) / 2.0;
+            left.push((samples[i].0 + nx * w, samples[i].1 + ny * w));
+            right.push((samples[i].0 - nx * w, samples[i].1 - ny * w));
+        }
+        self.new_sub();
+        self.move_to(left[0].0, left[0].1);
+        for p in &left[1..] {
+            self.line_to(p.0, p.1);
+        }
+        // round tip
+        let e = samples[m - 1];
+        self.line_to(e.0, e.1);
+        for p in right.iter().rev() {
+            self.line_to(p.0, p.1);
+        }
+        self.close();
+        self.fill(c);
+        // round start cap
+        self.circle(samples[0].0, samples[0].1, w0 / 2.0);
+        self.fill(c);
+    }
+
+    /// Soft-edged glow / blush / shadow: an ellipse fading to transparent.
+    pub fn soft(&mut self, cx: f32, cy: f32, rx: f32, ry: f32, c: Rgba) {
+        self.save();
+        self.translate(cx, cy);
+        self.scale(1.0, ry / rx.max(1e-3));
+        self.circle(0.0, 0.0, rx);
+        self.fill_shader(radial(
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            rx,
+            &[
+                (0.0, c),
+                (0.55, (c.0, c.1, c.2, c.3 * 0.6)),
+                (1.0, (c.0, c.1, c.2, 0.0)),
+            ],
+        ));
+        self.restore();
+    }
+
+    /// Fill a shape with a base colour, shade it away from a top-left light,
+    /// add a soft highlight and a soft outline. `shape` traces the path.
+    pub fn shaded(
+        &mut self,
+        shape: &dyn Fn(&mut Painter),
+        base: Rgba,
+        shadow: Rgba,
+        outline: Option<(Rgba, f32)>,
+        bbox: (f32, f32, f32, f32),
+    ) {
+        let (x0, y0, x1, y1) = bbox;
+        let (w, h) = (x1 - x0, y1 - y0);
+        shape(self);
+        self.fill(base);
+        shape(self);
+        self.fill_shader(radial(
+            x0 + w * 0.32,
+            y0 + h * 0.28,
+            0.0,
+            x0 + w * 0.42,
+            y0 + h * 0.4,
+            w.max(h) * 0.85,
+            &[
+                (0.0, (shadow.0, shadow.1, shadow.2, 0.0)),
+                (0.55, (shadow.0, shadow.1, shadow.2, 0.0)),
+                (1.0, shadow),
+            ],
+        ));
+        if let Some((oc, ow)) = outline {
+            shape(self);
+            self.stroke(oc, ow, true);
+        }
+    }
+
+    /// A glossy cartoon eye: dark oval with two catch-lights.
+    pub fn eye(&mut self, cx: f32, cy: f32, r: f32) {
+        self.ellipse(cx, cy, r * 0.86, r);
+        self.fill_shader(radial(
+            cx,
+            cy - r * 0.3,
+            0.0,
+            cx,
+            cy,
+            r,
+            &[
+                (0.0, (0.22, 0.17, 0.2, 1.0)),
+                (1.0, (0.06, 0.05, 0.07, 1.0)),
+            ],
+        ));
+        self.circle(cx + r * 0.3, cy - r * 0.38, r * 0.36);
+        self.fill((1.0, 1.0, 1.0, 0.95));
+        self.circle(cx - r * 0.3, cy + r * 0.35, r * 0.16);
+        self.fill((1.0, 1.0, 1.0, 0.7));
+    }
+
+    /// A closed, happy eye (^ shape).
+    pub fn eye_closed(&mut self, cx: f32, cy: f32, r: f32, c: Rgba) {
+        self.spline(&[
+            (cx - r, cy + r * 0.25),
+            (cx, cy - r * 0.35),
+            (cx + r, cy + r * 0.25),
+        ]);
+        self.stroke(c, (r * 0.45).max(1.0), true);
+    }
+
+    /// Soft pink cheek.
+    pub fn blush(&mut self, cx: f32, cy: f32, r: f32) {
+        self.soft(cx, cy, r, r * 0.62, (1.0, 0.45, 0.55, 0.55));
+    }
+}
+
+/// Points around a lumpy circle (for snowballs, fluffy fur, clouds).
+pub fn lumpy(cx: f32, cy: f32, rx: f32, ry: f32, n: usize, amount: f32, seed: u64) -> Vec<Pt> {
+    let mut rng = crate::util::Rng::new(seed.wrapping_add(11));
+    let ph1 = rng.range(0.0, 6.0);
+    let ph2 = rng.range(0.0, 6.0);
+    (0..n)
+        .map(|i| {
+            let a = i as f32 / n as f32 * 2.0 * PI;
+            let k = 1.0
+                + amount * (0.6 * (a * 3.0 + ph1).sin() + 0.4 * (a * 5.0 + ph2).sin())
+                + rng.range(-amount, amount) * 0.4;
+            (cx + a.cos() * rx * k, cy + a.sin() * ry * k)
+        })
+        .collect()
+}
+
+pub fn bbox(pts: &[Pt]) -> (f32, f32, f32, f32) {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for &(x, y) in pts {
+        x0 = x0.min(x);
+        y0 = y0.min(y);
+        x1 = x1.max(x);
+        y1 = y1.max(y);
+    }
+    (x0, y0, x1, y1)
+}
+
+pub fn darker(c: Rgba, k: f32) -> Rgba {
+    (c.0 * k, c.1 * k, c.2 * (k + (1.0 - k) * 0.25), c.3)
 }

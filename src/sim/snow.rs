@@ -595,13 +595,21 @@ impl SnowSim {
             .map(|d| {
                 let a = [0.45, 0.65, 0.85, 0.95][d];
                 let c = crate::util::rgb(&cfg.flake_color);
+                // the nearest layer are little six-armed crystals
                 sp_.get(&format!("flake:{d}:{}", cfg.flake_color), || {
-                    sp::flake(c, a)
+                    if d == 3 {
+                        sp::crystal(c, a)
+                    } else {
+                        sp::flake(c, a)
+                    }
                 })
             })
             .collect();
         for i in 0..self.x.len() {
-            let (x, y, s) = (self.x[i], self.y[i], self.size[i]);
+            let (x, y, mut s) = (self.x[i], self.y[i], self.size[i]);
+            if self.depth[i] == 3 {
+                s *= 1.6; // crystals need a bit more room for their arms
+            }
             if y > -10.0 {
                 f.front.push(Inst::at(
                     &flakes[self.depth[i] as usize],

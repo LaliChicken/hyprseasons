@@ -3,6 +3,7 @@
 pub mod leaves;
 pub mod painter;
 pub mod rain;
+pub mod sheet;
 pub mod snow;
 pub mod text;
 

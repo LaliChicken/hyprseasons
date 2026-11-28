@@ -72,6 +72,18 @@ fn main() {
                 return;
             }
             "-d" | "--debug" => debug = true,
+            "sprite-sheet" => {
+                let out = args
+                    .get(i + 1)
+                    .map(PathBuf::from)
+                    .unwrap_or_else(|| "sprites.png".into());
+                if let Err(e) = sprites::sheet::render(&out) {
+                    eprintln!("{e:#}");
+                    std::process::exit(1);
+                }
+                println!("wrote {}", out.display());
+                return;
+            }
             "make-theme" => {
                 let Some(dir) = args.get(i + 1) else {
                     eprintln!("usage: hyprseasons make-theme <recipe-dir> [--force]");

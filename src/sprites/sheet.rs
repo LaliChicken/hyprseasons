@@ -1,0 +1,171 @@
+//! `hyprseasons sprite-sheet OUT.png`: every sprite on one image, for artists
+//! (and for checking changes to the painters).
+
+use super::painter::{Painter, Src};
+use super::{leaves, rain, snow, text};
+use crate::sim::core::MarkKind;
+use tiny_skia::{Pixmap, PixmapPaint, Transform};
+
+fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
+    let mut out = vec![];
+    let men = [vec![30.0, 22.0, 16.0], vec![22.0, 16.0, 12.0]];
+    out.push((
+        "snow",
+        vec![
+            ("flake".into(), snow::flake([1.0, 1.0, 1.0], 0.95)),
+            ("crystal".into(), snow::crystal([1.0, 1.0, 1.0], 0.95)),
+            ("ball 10".into(), snow::ball(10.0)),
+            ("ball 24".into(), snow::ball(24.0)),
+            ("ball 40".into(), snow::ball(40.0)),
+            ("man hat".into(), snow::snowman(&men[0], 1, 0, false, 0).0),
+            ("beanie".into(), snow::snowman(&men[0], 2, 1, false, 1).0),
+            ("muffs".into(), snow::snowman(&men[1], 3, 2, true, 0).0),
+            ("bow".into(), snow::snowman(&men[1], 4, 3, false, 2).0),
+            ("icicle".into(), snow::icicle(30.0, 8.0)),
+            ("splat".into(), snow::splat(5)),
+            ("bulb".into(), snow::bulb(snow::FAIRY[0], 1.0)),
+            ("bulb dim".into(), snow::bulb(snow::FAIRY[3], 0.25)),
+            ("angel".into(), snow::mark(MarkKind::Angel, 22.0)),
+            ("paw".into(), snow::mark(MarkKind::Paw, 22.0)),
+            ("peng".into(), snow::mark(MarkKind::Penguin, 22.0)),
+            ("note".into(), snow::note()),
+        ],
+    ));
+    let mut critters = vec![];
+    for pose in ["stand", "walk1", "walk2", "flap", "slide"] {
+        critters.push((format!("peng {pose}"), snow::penguin(pose, 1.0)));
+    }
+    for pose in ["sit", "hop", "alert"] {
+        critters.push((format!("bunny {pose}"), snow::bunny(pose, 1.0)));
+    }
+    for pose in ["perch", "up", "down"] {
+        critters.push((format!("robin {pose}"), snow::robin(pose, 1.0)));
+    }
+    out.push(("winter folk", critters));
+    let mut r = vec![];
+    for (d, (len, wid, a)) in [(13.0, 1.1, 0.45), (19.0, 1.4, 0.7), (26.0, 1.9, 0.85)]
+        .iter()
+        .enumerate()
+    {
+        r.push((
+            format!("drop {d}"),
+            rain::streak(*len, *wid, [0.83, 0.87, 0.99], *a),
+        ));
+    }
+    r.push(("ripple".into(), rain::ripple([0.88, 0.91, 1.0])));
+    for st in ["sleepy", "surprised", "lit"] {
+        r.push((format!("cloud {st}"), rain::cloud(150.0, 82.0, 7, st)));
+    }
+    for st in ["sit", "blink", "jump"] {
+        r.push((format!("frog {st}"), rain::frog(st, 1.0)));
+    }
+    r.push(("duck".into(), rain::duck(1.0)));
+    r.push(("umbrella".into(), rain::umbrella()));
+    out.push(("rain", r));
+    let cols = [
+        (0.996, 0.502, 0.098),
+        (0.98, 0.741, 0.184),
+        (0.839, 0.365, 0.055),
+        (0.8, 0.141, 0.114),
+        (0.596, 0.592, 0.102),
+        (0.659, 0.482, 0.31),
+    ];
+    let mut l = vec![];
+    for s in 0..leaves::SHAPES {
+        l.push((format!("leaf {s}"), leaves::leaf(s, cols[s % cols.len()])));
+    }
+    l.push(("litter".into(), leaves::litter(&cols)));
+    l.push(("acorn".into(), leaves::acorn()));
+    l.push(("shroom".into(), leaves::mushroom(0)));
+    l.push(("shroom2".into(), leaves::mushroom(1)));
+    l.push(("wisp".into(), leaves::wisp()));
+    out.push(("leaves", l));
+    let mut h = vec![];
+    for pose in [
+        "walk1", "walk2", "sniff", "lookup", "achoo", "ball", "burrow",
+    ] {
+        h.push((format!("hog {pose}"), leaves::hedgehog(pose, 1.0)));
+    }
+    for (pose, carry) in [
+        ("run1", false),
+        ("run2", false),
+        ("alert", false),
+        ("run1", true),
+    ] {
+        h.push((
+            format!("sq {pose}{}", if carry { "+" } else { "" }),
+            leaves::squirrel(pose, carry, 1.0),
+        ));
+    }
+    h.push((
+        "words".into(),
+        text::word("oof! achoo! z", 12.0, (0.98, 0.95, 0.85)),
+    ));
+    out.push(("autumn critters", h));
+    out
+}
+
+pub fn render(path: &std::path::Path) -> anyhow::Result<()> {
+    let rows = rows();
+    let pad = 14.0f32;
+    let label_h = 16.0f32;
+    let mut width = 0.0f32;
+    let mut height = pad;
+    let mut layout = vec![];
+    for (_, items) in &rows {
+        let mut x = pad;
+        let mut row_h = 0.0f32;
+        for (_, p) in items {
+            row_h = row_h.max(p.h());
+            x += p.w().max(40.0) + pad;
+        }
+        width = width.max(x);
+        layout.push((height, row_h));
+        height += row_h + label_h + pad * 2.0 + 14.0;
+    }
+    let mut sheet = Painter::new(width as u32, height as u32);
+    sheet.paint_all(Src::Shader(super::painter::linear(
+        0.0,
+        0.0,
+        0.0,
+        height,
+        &[(0.0, (0.2, 0.24, 0.32, 1.0)), (1.0, (0.13, 0.15, 0.2, 1.0))],
+    )));
+    let mut pm: Pixmap = sheet.pm;
+    let paint = PixmapPaint::default();
+    for ((title, items), (top, row_h)) in rows.iter().zip(layout) {
+        let t = text::word(title, 13.0, (0.75, 0.85, 1.0));
+        pm.draw_pixmap(
+            pad as i32,
+            top as i32,
+            t.pm.as_ref(),
+            &paint,
+            Transform::identity(),
+            None,
+        );
+        let mut x = pad;
+        for (label, p) in items {
+            let y = top + 18.0 + (row_h - p.h());
+            pm.draw_pixmap(
+                x as i32,
+                y as i32,
+                p.pm.as_ref(),
+                &paint,
+                Transform::identity(),
+                None,
+            );
+            let lw = text::word(label, 9.0, (0.85, 0.85, 0.85));
+            pm.draw_pixmap(
+                x as i32,
+                (top + 18.0 + row_h + 2.0) as i32,
+                lw.pm.as_ref(),
+                &paint,
+                Transform::identity(),
+                None,
+            );
+            x += p.w().max(40.0) + pad;
+        }
+    }
+    pm.save_png(path)?;
+    Ok(())
+}
