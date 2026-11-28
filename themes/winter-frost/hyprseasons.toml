@@ -25,8 +25,6 @@ bunny = true             # hops between piles leaving paw prints; freezes if you
 robins = true            # land on snowmen's hats / icicles, chirp, fly off when the cursor comes close
 icicles = true           # grow under windows; hover to jingle them, click to snap one off
 fairy_lights = true      # twinkly lights draped along window tops
-aurora = true            # northern lights ripple across the top now and then
-aurora_interval = [180.0, 360.0]
 snow_angels = true       # hold the cursor still on a snow pile to press a snow angel into it
 footprints = true
 

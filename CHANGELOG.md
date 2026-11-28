@@ -4,9 +4,12 @@
 
 - New season: **spring** (`mode = "spring"`, theme recipe **Sakura Picnic**).
   Sakura petals pile up softly; draw a circle to make a petal heart. A garden
-  grows and blooms on window tops, paper lanterns sway, sun-showers end in
-  rainbows, and there are butterflies, a bumblebee, a duck family, a kitten and
-  a shiba inu to play with. OpenRGB gets petals, lantern glow and a rainbow.
+  grows and blooms on window tops, paper lanterns sway, sun-showers pass now
+  and then, and there are butterflies, a bumblebee, a duck family, a kitten and
+  a shiba inu to play with. OpenRGB gets petals, lantern glow and shower glints.
+- Removed the snow **aurora** (on screen and on OpenRGB): it was too
+  distracting. The `aurora`, `aurora_interval` and `[rgb] aurora_colors` keys
+  are now ignored.
 - Every sprite redrawn in a softer, rounder, cuter style (shaded shapes, glossy
   eyes, blush) — `hyprseasons sprite-sheet out.png` renders them all.
 

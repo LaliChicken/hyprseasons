@@ -19,7 +19,6 @@ pub const BALL_MIN_GATHER: f32 = 70.0;
 pub const BALL_MIN_R: f32 = 8.0;
 pub const BALL_MAX_R: f32 = 46.0;
 pub const THROW_SPEED: f32 = 900.0;
-pub const AURORA_LEN: f64 = 45.0;
 const OUTFITS: usize = 4;
 
 pub struct SnowSim {
@@ -35,7 +34,6 @@ pub struct SnowSim {
     pub robins: Vec<Robin>,
     notes: Vec<(f32, f32, f64)>,
     texts: Vec<(&'static str, f32, f32, f64)>,
-    pub aurora_from: f64,
     next_icicle: f64,
     next_robin: f64,
     started: bool,
@@ -62,7 +60,6 @@ impl SnowSim {
             robins: vec![],
             notes: vec![],
             texts: vec![],
-            aurora_from: -1e9,
             next_icicle: 0.0,
             next_robin: 0.0,
             started: false,
@@ -548,21 +545,6 @@ impl SnowSim {
 
     // ── drawing ──
     pub fn emit(&self, w: &World, cfg: &Config, sp_: &mut Sprites, f: &mut Frame, now: f64) {
-        // aurora, far behind everything
-        let age = now - self.aurora_from;
-        if (0.0..AURORA_LEN).contains(&age) {
-            let r = sp_.get("aurora", || sp::aurora((w.w as u32).min(1920), 220, 3));
-            let env = ((age / AURORA_LEN * std::f64::consts::PI).sin() as f32 * 1.6).min(1.0) * 0.5;
-            for (k, (speed, off)) in [(14.0f32, 0.0f32), (-9.0, 400.0)].iter().enumerate() {
-                let shift = (now as f32 * speed + off).rem_euclid(w.w);
-                let a = env * if k == 0 { 1.0 } else { 0.6 };
-                for dx in [-w.w, 0.0] {
-                    f.back.push(
-                        Inst::at(&r, shift + dx, 34.0 + k as f32 * 18.0, w.w, 220.0).alpha(a),
-                    );
-                }
-            }
-        }
         // piles and what's pressed into them
         let (top, bot) = (
             parse_color(&cfg.pile_color_top),
@@ -843,7 +825,6 @@ fn draw_bodies(f: &mut Frame, sp_: &mut Sprites, w: &World, now: f64) {
 pub struct SnowCtl {
     circle: CircleDetector,
     gathered: VecDeque<(f64, usize, f32)>,
-    next_aurora: f64,
     last_move: f64,
     angel_done: bool,
     started: bool,
@@ -854,7 +835,6 @@ impl SnowCtl {
         SnowCtl {
             circle: CircleDetector::default(),
             gathered: VecDeque::new(),
-            next_aurora: 0.0,
             last_move: 0.0,
             angel_done: false,
             started: false,
@@ -877,9 +857,6 @@ impl SnowCtl {
         if !self.started {
             self.started = true;
             self.last_move = now;
-            let mut r = crate::util::Rng::from_time();
-            self.next_aurora =
-                now + r.range(cfg.aurora_interval[0], cfg.aurora_interval[1]) as f64 * 0.25;
         }
         if moving {
             self.last_move = now;
@@ -942,17 +919,6 @@ impl SnowCtl {
                     break;
                 }
             }
-        }
-        if cfg.aurora && now >= self.next_aurora {
-            let mut r = crate::util::Rng::from_time();
-            self.next_aurora = now + r.range(cfg.aurora_interval[0], cfg.aurora_interval[1]) as f64;
-            for m in mons.iter_mut() {
-                if let ModeSim::Snow(s) = &mut m.sim {
-                    s.aurora_from = now;
-                }
-                m.world.events.push(Event::Aurora(AURORA_LEN as f32));
-            }
-            log::info!("aurora");
         }
     }
 }

@@ -24,11 +24,8 @@ pub enum Event {
     Sparkle,
     Lightning,
     Gust,
-    Aurora(f32),
     /// A spring sun-shower of this many seconds is starting.
     Shower(f32),
-    /// A rainbow of this many seconds is appearing.
-    Rainbow(f32),
 }
 
 pub enum ModeSim {

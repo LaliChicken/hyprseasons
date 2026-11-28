@@ -1,6 +1,6 @@
 //! Spring sprites: sakura petals and blossoms, a little garden, paper lanterns,
-//! a rainbow, and the spring folk (butterflies, a bumblebee, a duck family, a
-//! kitten and a shiba inu).
+//! and the spring folk (butterflies, a bumblebee, a duck family, a kitten and a
+//! shiba inu).
 
 use super::painter::{Painter, Pt, Rgba, Src, bbox, darker, linear, lumpy};
 use crate::util::Rng;
@@ -392,7 +392,7 @@ pub fn flower(kind: usize, stage: usize) -> Painter {
     p
 }
 
-// ───────────────────────────── lanterns & rainbow ─────────────────────────────
+// ───────────────────────────── lanterns ─────────────────────────────
 
 pub fn lantern(c: (f32, f32, f32), glow: f32) -> Painter {
     let (w, h) = (20.0, 30.0);
@@ -461,38 +461,6 @@ pub fn lantern(c: (f32, f32, f32), glow: f32) -> Painter {
         0.6,
         (0.9, 0.35, 0.4, 1.0),
     );
-    p
-}
-
-pub fn rainbow(w: u32, h: u32) -> Painter {
-    let mut p = Painter::new(w, h);
-    let (wf, hf) = (w as f32, h as f32);
-    let cols = [
-        (1.0, 0.45, 0.5),
-        (1.0, 0.7, 0.4),
-        (1.0, 0.95, 0.5),
-        (0.55, 0.92, 0.6),
-        (0.5, 0.75, 1.0),
-        (0.7, 0.55, 1.0),
-    ];
-    let band = hf * 0.032;
-    let r0 = hf * 0.95;
-    for (k, c) in cols.iter().enumerate() {
-        let r = r0 - k as f32 * band;
-        p.save();
-        p.translate(wf / 2.0, hf);
-        p.scale(wf / 2.0 / r0, 1.0);
-        p.new_sub();
-        p.arc(0.0, 0.0, r, PI, TAU);
-        p.restore();
-        p.stroke((c.0, c.1, c.2, 0.7), band * 1.05, false);
-    }
-    // soft clouds at the feet
-    for x in [wf * 0.04, wf * 0.96] {
-        let cl = lumpy(x, hf * 0.94, wf * 0.05, hf * 0.08, 14, 0.14, x as u64);
-        p.blob(&cl);
-        p.fill((1.0, 1.0, 1.0, 0.85));
-    }
     p
 }
 

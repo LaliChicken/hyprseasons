@@ -98,7 +98,7 @@ pub enum PileStyle {
 
 #[derive(Default)]
 pub struct Frame {
-    /// Drawn before the piles (aurora).
+    /// Drawn before the piles.
     pub back: Vec<Inst>,
     pub piles: Vec<PileVert>,
     /// Drawn after the piles.

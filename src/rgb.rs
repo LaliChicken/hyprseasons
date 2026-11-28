@@ -528,16 +528,6 @@ impl ZoneFx {
     }
 }
 
-/// A soft, pastel rainbow colour for hue 0..1.
-fn pastel_hue(h: f32) -> [f32; 3] {
-    let k = |n: f32| {
-        let k = (n + h * 6.0) % 6.0;
-        1.0 - (k.min(4.0 - k).clamp(0.0, 1.0))
-    };
-    let (r, g, b) = (k(5.0), k(3.0), k(1.0));
-    [0.45 + 0.55 * r, 0.45 + 0.55 * g, 0.45 + 0.55 * b]
-}
-
 // ───────────────────────────── thread ─────────────────────────────
 
 pub enum Msg {
@@ -703,8 +693,6 @@ impl Worker {
             _ => vec![accent],
         };
         let shower_col = rgb(&self.cfg.shower_color);
-        let rainbow_on = self.cfg.rainbow;
-        let aurora: Vec<[f32; 3]> = self.cfg.aurora_colors.iter().map(|x| rgb(x)).collect();
         let mut rng = Rng::from_time();
         let setup = |c: &mut Client,
                      devs: Vec<Device>,
@@ -738,15 +726,8 @@ impl Worker {
         let fps = self.cfg.fps.max(5);
         let t0 = Instant::now();
         let mut last = t0;
-        let (mut flash, mut bolt_at, mut gust_at, mut aurora_at, mut aurora_len) = (
-            0.0f32,
-            None::<Instant>,
-            None::<Instant>,
-            None::<Instant>,
-            1.0f32,
-        );
+        let (mut flash, mut bolt_at, mut gust_at) = (0.0f32, None::<Instant>, None::<Instant>);
         let (mut shower_at, mut shower_len) = (None::<Instant>, 1.0f32);
-        let (mut rainbow_at, mut rainbow_len) = (None::<Instant>, 1.0f32);
         let wall0 = crate::wall_clock();
         loop {
             match self
@@ -758,17 +739,9 @@ impl Worker {
                     Event::Sparkle => flash = 1.0,
                     Event::Lightning => bolt_at = Some(Instant::now()),
                     Event::Gust => gust_at = Some(Instant::now()),
-                    Event::Aurora(len) => {
-                        aurora_at = Some(Instant::now());
-                        aurora_len = len;
-                    }
                     Event::Shower(len) => {
                         shower_at = Some(Instant::now());
                         shower_len = len;
-                    }
-                    Event::Rainbow(len) => {
-                        rainbow_at = Some(Instant::now());
-                        rainbow_len = len;
                     }
                 },
                 Err(_) => {}
@@ -783,17 +756,9 @@ impl Worker {
                     Ok(Msg::Event(Event::Sparkle)) => flash = 1.0,
                     Ok(Msg::Event(Event::Lightning)) => bolt_at = Some(Instant::now()),
                     Ok(Msg::Event(Event::Gust)) => gust_at = Some(Instant::now()),
-                    Ok(Msg::Event(Event::Aurora(len))) => {
-                        aurora_at = Some(Instant::now());
-                        aurora_len = len;
-                    }
                     Ok(Msg::Event(Event::Shower(len))) => {
                         shower_at = Some(Instant::now());
                         shower_len = len;
-                    }
-                    Ok(Msg::Event(Event::Rainbow(len))) => {
-                        rainbow_at = Some(Instant::now());
-                        rainbow_len = len;
                     }
                     Err(TryRecvError::Empty) => break,
                 }
@@ -823,19 +788,10 @@ impl Worker {
                 }
             });
             let gage = gust_at.map_or(9.0, |g| (now - g).as_secs_f32());
-            let aage = aurora_at.map_or(1e9, |g| (now - g).as_secs_f32());
             let shower = shower_at.map_or(0.0, |g| {
                 let a = (now - g).as_secs_f32();
                 if a < shower_len {
                     (a / shower_len * std::f32::consts::PI).sin()
-                } else {
-                    0.0
-                }
-            });
-            let rainbow = rainbow_at.map_or(0.0, |g| {
-                let a = (now - g).as_secs_f32();
-                if rainbow_on && a < rainbow_len {
-                    (a / 4.0).min(1.0) * ((rainbow_len - a) / 8.0).min(1.0) * 0.8
                 } else {
                     0.0
                 }
@@ -865,27 +821,6 @@ impl Worker {
                         acc[z.start..z.start + z.count].copy_from_slice(cols);
                     }
                 }
-                let mut bases = vec![base; n];
-                if aurora.len() >= 2 && aage < aurora_len && n > 0 {
-                    let env = (aage / aurora_len * std::f32::consts::PI).sin() * 0.8;
-                    let a1 = aurora[1 + (t / 6.0) as usize % (aurora.len() - 1)];
-                    for (k, b) in bases.iter_mut().enumerate() {
-                        let wv = 0.5 + 0.5 * ((k as f32 / n as f32) * 6.0 + t * 0.7).sin();
-                        for ch in 0..3 {
-                            let a = aurora[0][ch] * (1.0 - wv) + a1[ch] * wv;
-                            b[ch] = b[ch] * (1.0 - env) + a * env;
-                        }
-                    }
-                }
-                if rainbow > 0.0 && n > 0 {
-                    for (k, b) in bases.iter_mut().enumerate() {
-                        let hue = (k as f32 / n as f32 + t * 0.08).fract();
-                        let rb = pastel_hue(hue);
-                        for ch in 0..3 {
-                            b[ch] = b[ch] * (1.0 - rainbow) + rb[ch] * rainbow;
-                        }
-                    }
-                }
                 let cols: Vec<[u8; 3]> = (0..n)
                     .map(|k| {
                         let mut i = inten[k].max(flash);
@@ -910,7 +845,7 @@ impl Worker {
                         }
                         let mut c = [0.0f32; 3];
                         for ch in 0..3 {
-                            c[ch] = bases[k][ch] * (1.0 - i) + a[ch] * i;
+                            c[ch] = base[ch] * (1.0 - i) + a[ch] * i;
                             if bolt > 0.01 {
                                 c[ch] = c[ch] * (1.0 - bolt) + flash_col[ch] * bolt;
                             }

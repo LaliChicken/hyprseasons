@@ -16,7 +16,7 @@ petal_colors = ["#ffd1dc", "#ffb7c9", "#fbe4ea", "#ff9eb8", "#fff2f5"]
 petal_hearts = true        # draw a circle through petals: they gather into a heart that floats up and pops
 garden = true              # tulips, daisies and bluebells sprout and bloom (click a bud to make it bloom)
 lanterns = true            # paper lanterns along window tops (brush past one to set it swinging)
-showers = true             # a gentle sun-shower now and then, followed by a rainbow
+showers = true             # a gentle sun-shower now and then; the flowers perk up after
 shower_interval = [300.0, 600.0]  # seconds between showers
 
 butterflies = 3            # they perch on flowers & windows, circle a resting cursor, loop when clicked
@@ -33,7 +33,6 @@ enabled = false
 color = "#ff9ec4"
 petal_colors = ["#ffb7c9", "#ff8fb1", "#fff0f5", "#ffc8dd"]
 shower_color = "#a8d8ff"   # droplets glinting during a shower
-rainbow = true             # a rainbow wave across every device after a shower
 fairy = true               # single-LED zones glow like the paper lanterns
 fps = 20
 exclude = []

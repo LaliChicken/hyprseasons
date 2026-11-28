@@ -30,8 +30,6 @@ bunny = true
 robins = true
 icicles = true
 fairy_lights = true
-aurora = true
-aurora_interval = [180.0, 360.0]
 snow_angels = true
 footprints = true
 
@@ -81,14 +79,12 @@ port = 6742
 color = "#78c8ff"
 snow_color = "#ffffff"
 fairy = true
-aurora_colors = ["#4dffa6", "#4de6f2", "#a673ff"]
 drop_color = "#d9f1ff"
 flash_color = "#efe6ff"
 leaf_colors = ["#cc241d", "#fabd2f", "#98971a", "#d65d0e", "#fe8019"]
 gust_color = "#fabd2f"
 petal_colors = ["#ffb7c9", "#ff8fb1", "#fff0f5", "#ffc8dd"]
 shower_color = "#a8d8ff"
-rainbow = true
 "##;
 
 const RAIN: &str = r##"
@@ -158,14 +154,12 @@ pub struct RgbConfig {
     pub color: String,
     pub snow_color: String,
     pub fairy: bool,
-    pub aurora_colors: Vec<String>,
     pub drop_color: String,
     pub flash_color: String,
     pub leaf_colors: Vec<String>,
     pub gust_color: String,
     pub petal_colors: Vec<String>,
     pub shower_color: String,
-    pub rainbow: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -192,8 +186,6 @@ pub struct Config {
     pub robins: bool,
     pub icicles: bool,
     pub fairy_lights: bool,
-    pub aurora: bool,
-    pub aurora_interval: [f32; 2],
     pub snow_angels: bool,
     pub footprints: bool,
     // rain

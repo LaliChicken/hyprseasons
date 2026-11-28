@@ -128,7 +128,6 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
     s.push(("lantern".into(), sp::lantern(sp::LANTERNS[0], 1.0)));
     s.push(("dim".into(), sp::lantern(sp::LANTERNS[1], 0.3)));
     s.push(("petal heart".into(), sp::petal_heart(&pinks)));
-    s.push(("rainbow".into(), sp::rainbow(200, 72)));
     out.push(("spring", s));
     let mut f = vec![];
     for wing in 0..3 {

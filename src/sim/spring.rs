@@ -1,5 +1,5 @@
 //! Spring: sakura petals drift down into soft pink piles, a little garden grows
-//! along the window tops, paper lanterns sway, sun-showers end in rainbows, and
+//! along the window tops, paper lanterns sway, sun-showers pass now and then, and
 //! a crowd of spring folk (see `springfolk.rs`) potters about.
 
 use super::core::{Body, BodyId, CIRCLE_WINDOW, CircleDetector, Win, World};
@@ -18,7 +18,6 @@ const BITS_MAX: usize = 500;
 /// Seconds (at time_scale 1) for a flower to go sprout -> bud and bud -> bloom.
 pub const GROW_SECS: f32 = 80.0;
 pub const SHOWER_LEN: f32 = 25.0;
-pub const RAINBOW_LEN: f32 = 30.0;
 
 /// A petal kicked up, blown, or flung out of a heart.
 #[derive(Clone, Copy)]
@@ -71,8 +70,6 @@ pub struct SpringSim {
     ncol: usize,
     pub shower_from: f64,
     pub shower_len: f32,
-    pub rainbow_from: f64,
-    pub rainbow_len: f32,
     drops: Vec<Drop>,
     splashes: Vec<(f32, f32, f64)>,
     next_flower: f64,
@@ -106,8 +103,6 @@ impl SpringSim {
             ncol,
             shower_from: -1e9,
             shower_len: SHOWER_LEN,
-            rainbow_from: -1e9,
-            rainbow_len: RAINBOW_LEN,
             drops: vec![],
             splashes: vec![],
             next_flower: 0.0,
@@ -430,16 +425,15 @@ impl SpringSim {
         }
     }
 
-    // ── showers & rainbows ──
+    // ── showers ──
 
     pub fn start_shower(&mut self, now: f64, len: f32) {
         self.shower_from = now;
         self.shower_len = len;
     }
 
-    pub fn start_rainbow(&mut self, w: &mut World, now: f64, len: f32) {
-        self.rainbow_from = now;
-        self.rainbow_len = len;
+    /// A shower has passed: the flowers perk up.
+    pub fn after_shower(&mut self, w: &mut World) {
         for b in &mut w.bodies {
             if let Kind::Flower(f) = &mut b.kind {
                 f.wiggle = 1.0; // flowers perk up
@@ -450,14 +444,6 @@ impl SpringSim {
     pub fn showering(&self, now: f64) -> bool {
         let age = (now - self.shower_from) as f32;
         (0.0..self.shower_len).contains(&age)
-    }
-
-    pub fn rainbow_alpha(&self, now: f64) -> f32 {
-        let a = (now - self.rainbow_from) as f32;
-        if !(0.0..self.rainbow_len).contains(&a) {
-            return 0.0;
-        }
-        (a / 4.0).min(1.0) * ((self.rainbow_len - a) / 8.0).min(1.0)
     }
 
     fn step_shower(&mut self, w: &mut World, dt: f32, now: f64, wind: f32) {
@@ -548,16 +534,6 @@ impl SpringSim {
             })
             .collect();
         let nowf = now as f32;
-        // rainbow, softly behind everything else
-        let ra = self.rainbow_alpha(now);
-        if ra > 0.0 {
-            let reg = sp_.get("rainbow", || sp::rainbow(720, 260));
-            // a thin, faint arc across the top of the screen
-            let rw = w.w * 0.9;
-            let rh = (rw * 260.0 / 720.0).min(w.h * 0.42);
-            f.back
-                .push(Inst::at(&reg, (w.w - rw) / 2.0, w.h * 0.04, rw, rh).alpha(ra * 0.4));
-        }
         let cols2 = colors.clone();
         f.litter = Some(sp_.get("petal-litter", || sp::petal_litter(&cols2)));
         for win in &w.wins {
@@ -931,17 +907,11 @@ impl SpringCtl {
             && now >= end
         {
             self.shower_end = None;
-            let mut first = true;
             for m in mons.iter_mut() {
                 if let ModeSim::Spring(s) = &mut m.sim {
-                    s.start_rainbow(&mut m.world, now, RAINBOW_LEN);
-                }
-                if first && !m.world.hidden {
-                    m.world.events.push(Event::Rainbow(RAINBOW_LEN));
-                    first = false;
+                    s.after_shower(&mut m.world);
                 }
             }
-            log::info!("rainbow");
         }
     }
 }
@@ -1032,7 +1002,7 @@ mod tests {
     }
 
     #[test]
-    fn shower_then_rainbow() {
+    fn shower_falls_and_passes() {
         let (mut w, mut s, cfg) = setup();
         let mut t = 0.0;
         s.start_shower(t, 3.0);
@@ -1047,11 +1017,8 @@ mod tests {
         assert!(in_front > 20, "drops in front of the window: {in_front}");
         run(&mut w, &mut s, &cfg, &mut t, 3.0);
         assert!(!s.showering(t));
-        s.start_rainbow(&mut w, t, RAINBOW_LEN);
-        run(&mut w, &mut s, &cfg, &mut t, 6.0);
-        assert!(s.rainbow_alpha(t) > 0.9);
-        run(&mut w, &mut s, &cfg, &mut t, RAINBOW_LEN as f64);
-        assert_eq!(s.rainbow_alpha(t), 0.0);
+        run(&mut w, &mut s, &cfg, &mut t, 2.0);
+        assert!(s.drops.is_empty(), "every drop should have landed");
     }
 
     #[test]

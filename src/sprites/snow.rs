@@ -1080,47 +1080,6 @@ pub fn bulb(c: (f32, f32, f32), level: f32) -> Painter {
     p
 }
 
-pub fn aurora(w: u32, h: u32, seed: u64) -> Painter {
-    let mut p = Painter::new(w, h);
-    let mut rng = Rng::new(seed);
-    let cols = [(0.3, 1.0, 0.65), (0.3, 0.9, 0.95), (0.65, 0.45, 1.0)];
-    let ph = [
-        rng.range(0.0, std::f32::consts::TAU),
-        rng.range(0.0, std::f32::consts::TAU),
-        rng.range(0.0, std::f32::consts::TAU),
-    ];
-    let (wf, hf) = (w as f32, h as f32);
-    let mut x = 0.0;
-    while x < wf {
-        let f = x / wf;
-        let top = hf * (0.25 + 0.15 * (f * 7.0 + ph[0]).sin() + 0.08 * (f * 19.0 + ph[1]).sin());
-        let len = hf * (0.35 + 0.2 * (0.5 + 0.5 * (f * 11.0 + ph[2]).sin()));
-        let mix = 0.5 + 0.5 * (f * 5.0 + ph[1]).sin();
-        let c0 = cols[0];
-        let c1 = (
-            cols[1].0 * (1.0 - mix) + cols[2].0 * mix,
-            cols[1].1 * (1.0 - mix) + cols[2].1 * mix,
-            cols[1].2 * (1.0 - mix) + cols[2].2 * mix,
-        );
-        let streak = 0.5 + 0.5 * (x * 0.9 + ph[0] * 3.0).sin();
-        p.rect(x, top, 3.0, len);
-        p.fill_shader(linear(
-            0.0,
-            top,
-            0.0,
-            top + len,
-            &[
-                (0.0, (c1.0, c1.1, c1.2, 0.0)),
-                (0.35, (c1.0, c1.1, c1.2, 0.35 + 0.2 * streak)),
-                (0.75, (c0.0, c0.1, c0.2, 0.55 + 0.3 * streak)),
-                (1.0, (c0.0, c0.1, c0.2, 0.0)),
-            ],
-        ));
-        x += 3.0;
-    }
-    p
-}
-
 /// Decals pressed into snow.
 pub fn mark(kind: crate::sim::core::MarkKind, size: f32) -> Painter {
     use crate::sim::core::MarkKind;

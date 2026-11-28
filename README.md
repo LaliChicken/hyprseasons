@@ -33,8 +33,8 @@ GPU, using about 3% of one CPU core.
   bunny** hops between piles and freezes if your cursor rests nearby. **Robins**
   land on snowmen's hats and icicles, and **icicles** grow under windows: hover
   to jingle them, click to snap one off.
-- There are **fairy lights** along the window tops, a soft **aurora** now and
-  then, and **snow angels**: hold the cursor still on a pile to press one in.
+- There are **fairy lights** along the window tops, and **snow angels**: hold
+  the cursor still on a pile to press one in.
 
 ### 🌧️ Rain (`mode = "rain"`)
 - Raindrops splash on window tops and collect into **puddles** with ripples.
@@ -62,7 +62,7 @@ GPU, using about 3% of one CPU core.
   tulips, daisies and bluebells go from sprout to bud to bloom. Click a bud to
   make it bloom.
 - **Paper lanterns** hang along window tops. Brush past one to set it swinging.
-- Now and then a gentle **sun-shower** passes, followed by a **rainbow**.
+- Now and then a gentle **sun-shower** passes, and the flowers perk up after.
 - **Butterflies** perch on flowers and windows, circle a resting cursor, and
   loop-the-loop when clicked. A fuzzy **bumblebee** visits the blooms and gets
   dizzy when clicked.
@@ -165,11 +165,11 @@ it isn't running, saves your current lighting as the `hyprseasons-restore`
 profile, and puts it back when the weather stops.
 
 - **Snow**: flakes falling down your keyboard and LED strips, with fairy-light
-  twinkles and the aurora.
+  twinkles.
 - **Rain**: raindrops and ripples, with a strobe on lightning.
 - **Leaves**: drifting multicoloured leaves, with a rustle on gusts.
-- **Spring**: drifting pink petals, lantern-glow on single LEDs, glinting
-  droplets during a shower and a rainbow wave afterwards.
+- **Spring**: drifting pink petals, lantern-glow on single LEDs and glinting
+  droplets during a shower.
 
 Use `exclude = ["Corsair"]` for devices another program controls, and
 `reverse = [...]` for strips that run the wrong way.
@@ -189,7 +189,7 @@ These are the ones you're most likely to tweak:
 | `max_pile_window` / `max_pile_ground` | per mode | pile heights (px) |
 | `fps` | `60` | frame rate cap |
 | `monitors` | `[]` | limit to these outputs |
-| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `aurora`, `lanterns`, … |
+| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `fairy_lights`, `lanterns`, … |
 
 ## Troubleshooting
 
