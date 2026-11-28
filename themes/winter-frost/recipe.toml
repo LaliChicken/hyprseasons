@@ -14,7 +14,6 @@ set = [
 # Wallpapers copied from other HyDE themes if you have them ("Theme/file").
 # The first one found becomes the default.
 wallpapers = [
-  "Eternal Arctic/house_by_lake.png",
   "Eternal Arctic/snowy.jpg",
   "Eternal Arctic/hills.jpg",
   "Eternal Arctic/hilly.jpg",
@@ -22,15 +21,9 @@ wallpapers = [
   "Eternal Arctic/peaks.png",
   "Eternal Arctic/tortoro.png",
   "Frosted Glass/lake_mountain.jpg",
-  "Frosted Glass/cloudy_mountain.png",
-  "Code Garden/aurora.png",
   "Code Garden/snow.png",
-  "Decay Green/aurora_borealis.png",
   "Catppuccin Latte/reindeer_forest.jpg",
   "Catppuccin Mocha/forest_dark_winter.jpg",
   "Cat Latte/comfy.png",
-  "Cat Latte/frieren-1.jpeg",
   "Cat Latte/frieren-3.jpg",
-  "Pixel Dream/night.jpg",
-  "Pixel Dream/journey.png",
 ]

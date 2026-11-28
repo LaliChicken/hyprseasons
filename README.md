@@ -139,7 +139,8 @@ hyprseasons make-theme themes/winter-frost     # or: ./scripts/install.sh --them
 ```
 
 Then pick it in HyDE's theme selector. No wallpapers ship with the project, so
-add your own to the theme's `wallpapers/` folder. To give any other theme
+add your own to the theme's `wallpapers/` folder. The recipes only pick
+wallpapers of at least 3440x1440, so they stay crisp on ultrawide and 4K screens. To give any other theme
 weather, drop a `hyprseasons.toml` into its folder.
 
 ## Controls
