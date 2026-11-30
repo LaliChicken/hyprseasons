@@ -5,8 +5,8 @@ Cozy, interactive weather for your [Hyprland](https://hyprland.org) desktop.
 Snow piles up on top of your windows and you can wipe it off with the cursor,
 roll it into snowballs and build snowmen. Or switch to a cute thunderstorm with
 puddles, frogs and a rubber duck, to an autumn day with a hedgehog trundling
-through leaf piles, or to a spring picnic under falling cherry blossoms. It can mirror the weather on your PC lights through
-[OpenRGB](https://openrgb.org) too.
+through leaf piles, or to a spring picnic under falling cherry blossoms. It can
+mirror the weather on your PC lights through [OpenRGB](https://openrgb.org) too.
 
 <!-- Record a short clip of each season and drop them here:
 ![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) ![spring](docs/spring.gif) -->
