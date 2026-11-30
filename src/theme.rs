@@ -34,25 +34,99 @@ fn copy_dir(src: &Path, dst: &Path) -> Result<()> {
 }
 
 /// Replace `key = value` lines (keeping indentation and any trailing comment).
+/// A key written as a block path, e.g. `decoration:blur:size`, only matches
+/// inside that block, and is added to it (creating the blocks) when missing.
 fn set_keys(text: &str, set: &[(String, String)]) -> (String, usize) {
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
     let mut n = 0;
-    let out: Vec<String> = text
-        .lines()
-        .map(|line| {
+    for (k, v) in set {
+        let path: Vec<&str> = k.split(':').map(str::trim).collect();
+        let (blocks, leaf) = path.split_at(path.len() - 1);
+        let leaf = leaf[0];
+        let mut stack: Vec<String> = vec![];
+        let mut hit = false;
+        for line in lines.iter_mut() {
+            let t = line.trim();
+            if let Some(name) = t.strip_suffix('{') {
+                stack.push(name.trim().to_string());
+                continue;
+            }
+            if t.starts_with('}') {
+                stack.pop();
+                continue;
+            }
+            if !blocks.is_empty() && stack != blocks {
+                continue;
+            }
             let trimmed = line.trim_start();
-            for (k, v) in set {
-                if let Some(rest) = trimmed.strip_prefix(k.as_str())
-                    && rest.trim_start().starts_with('=')
-                {
-                    n += 1;
-                    let indent = &line[..line.len() - trimmed.len()];
-                    return format!("{indent}{k} = {v}");
+            if let Some(rest) = trimmed.strip_prefix(leaf)
+                && rest.trim_start().starts_with('=')
+            {
+                let indent = line[..line.len() - trimmed.len()].to_string();
+                *line = format!("{indent}{leaf} = {v}");
+                hit = true;
+                n += 1;
+            }
+        }
+        if !hit && !blocks.is_empty() {
+            insert_key(&mut lines, blocks, leaf, v);
+            n += 1;
+        }
+    }
+    (lines.join("\n") + "\n", n)
+}
+
+/// Add `leaf = value` inside the block path, opening whichever blocks are missing.
+fn insert_key(lines: &mut Vec<String>, blocks: &[&str], leaf: &str, value: &str) {
+    // the deepest block on the path that already exists: (lines index, depth)
+    let mut found: Option<(usize, usize)> = None;
+    let mut stack: Vec<String> = vec![];
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim();
+        if let Some(name) = t.strip_suffix('{') {
+            stack.push(name.trim().to_string());
+            let d = stack.len();
+            if d <= blocks.len() && stack == blocks[..d] && found.is_none_or(|(_, fd)| d > fd) {
+                found = Some((i, d));
+            }
+        } else if t.starts_with('}') {
+            stack.pop();
+        }
+    }
+    let (at, depth) = match found {
+        // just before that block's closing brace, after its other settings
+        Some((i, d)) => {
+            let mut level = 0usize;
+            let mut close = lines.len();
+            for (k, line) in lines.iter().enumerate().skip(i) {
+                let t = line.trim();
+                if t.ends_with('{') {
+                    level += 1;
+                } else if t.starts_with('}') {
+                    level -= 1;
+                    if level == 0 {
+                        close = k;
+                        break;
+                    }
                 }
             }
-            line.to_string()
-        })
-        .collect();
-    (out.join("\n") + "\n", n)
+            (close, d)
+        }
+        None => {
+            lines.push(String::new());
+            (lines.len(), 0)
+        }
+    };
+    let pad = |d: usize| "    ".repeat(d);
+    let mut add = vec![];
+    for (k, name) in blocks.iter().enumerate().skip(depth) {
+        add.push(format!("{}{name} {{", pad(k)));
+    }
+    add.push(format!("{}{leaf} = {value}", pad(blocks.len())));
+    for k in (depth..blocks.len()).rev() {
+        add.push(format!("{}}}", pad(k)));
+    }
+    lines.splice(at..at, add);
 }
 
 pub fn make(recipe_dir: &Path, themes: &Path, force: bool) -> Result<PathBuf> {
@@ -147,6 +221,38 @@ mod tests {
         assert!(t.contains("    col.active_border = rgba(2) 45deg\n"));
         assert!(t.contains("  render_power = 4\n"));
         assert!(t.contains("gaps_in = 5"));
+    }
+
+    #[test]
+    fn block_paths_replace_or_insert() {
+        let base = "general {\n    gaps_in = 3\n}\n\ndecoration {\n    rounding = 10\n\n    blur {\n        enabled = yes\n        size = 6\n    }\n}\n";
+        let (t, n) = set_keys(
+            base,
+            &[
+                ("decoration:blur:size".into(), "8".into()),
+                ("decoration:active_opacity".into(), "0.84".into()),
+                ("decoration:blur:noise".into(), "0.02".into()),
+                ("animations:enabled".into(), "yes".into()),
+                ("misc:sub:thing".into(), "1".into()),
+            ],
+        );
+        assert_eq!(n, 5);
+        assert!(t.contains("        size = 8\n"), "{t}");
+        assert!(
+            t.contains(
+                "        size = 8\n        noise = 0.02\n    }\n    active_opacity = 0.84\n}"
+            ),
+            "{t}"
+        );
+        assert!(t.contains("animations {\n    enabled = yes\n}"), "{t}");
+        assert!(
+            t.contains("misc {\n    sub {\n        thing = 1\n    }\n}"),
+            "{t}"
+        );
+        // `size` elsewhere is left alone, and it's idempotent
+        let (t2, _) = set_keys(&t, &[("decoration:blur:size".into(), "8".into())]);
+        assert_eq!(t, t2);
+        assert!(t.contains("gaps_in = 3"));
     }
 
     #[test]

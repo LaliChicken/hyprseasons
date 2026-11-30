@@ -149,6 +149,70 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
         f.push((format!("shiba {pose}"), sp::shiba(pose, 1.0)));
     }
     out.push(("spring folk", f));
+    use super::night as nt;
+    let ff = (0.9, 1.0, 0.54);
+    let mut n = vec![
+        ("glow".to_string(), nt::glow(ff, 36)),
+        ("firefly".into(), nt::firefly_body()),
+        ("star".into(), nt::shooting_star((0.95, 0.94, 1.0))),
+        ("twinkle".into(), nt::twinkle((1.0, 0.95, 0.7))),
+        ("note".into(), nt::note((0.95, 0.92, 1.0))),
+        ("jar".into(), nt::jar(true)),
+        ("jar open".into(), nt::jar(false)),
+    ];
+    let greens = [
+        (0.16, 0.29, 0.29),
+        (0.2, 0.38, 0.35),
+        (0.25, 0.46, 0.4),
+        (0.31, 0.54, 0.43),
+    ];
+    for v in 0..nt::TUFTS {
+        n.push((format!("tuft {v}"), nt::tuft(v, greens[v % greens.len()])));
+    }
+    for st in 0..3 {
+        n.push((format!("moon {st}"), nt::moonflower(st)));
+    }
+    for v in 0..3 {
+        n.push((format!("mush {v}"), nt::mushrooms(v)));
+    }
+    out.push(("night", n));
+    let mut nf = vec![];
+    for (pose, look) in [
+        ("perch", 0),
+        ("perch", -1),
+        ("perch", 1),
+        ("blink", 0),
+        ("hoo", 0),
+        ("fly1", 0),
+        ("fly2", 0),
+    ] {
+        nf.push((format!("owl {pose} {look}"), nt::owl(pose, look)));
+    }
+    for pose in [
+        "walk1", "walk2", "sit", "wag1", "wag2", "pounce", "nap", "yip",
+    ] {
+        nf.push((format!("fox {pose}"), nt::fox(pose, 1.0)));
+    }
+    out.push(("night folk", nf));
+    let mut nf2 = vec![];
+    for pose in ["fly1", "fly2", "hang", "wrap"] {
+        nf2.push((format!("bat {pose}"), nt::bat(pose)));
+    }
+    for pose in ["peek", "walk1", "walk2", "freeze", "wave", "run1"] {
+        nf2.push((format!("coon {pose}"), nt::raccoon(pose, 1.0)));
+    }
+    nf2.push(("lantern".into(), nt::coon_lantern()));
+    for wing in 0..3 {
+        nf2.push((format!("moth {wing}"), nt::moth(wing, 1.0)));
+    }
+    for pose in ["sit", "chirp", "hush"] {
+        nf2.push((format!("cricket {pose}"), nt::cricket(pose, 1.0)));
+    }
+    nf2.push((
+        "words".into(),
+        text::word("hoo! yip! wish! hi! eek!", 12.0, (1.0, 0.97, 0.98)),
+    ));
+    out.push(("night folk 2", nf2));
     out.push((
         "bulldozer",
         vec![

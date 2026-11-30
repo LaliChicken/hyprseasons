@@ -40,16 +40,16 @@ fn trail_index(slot: usize) -> usize {
     15 + (slot - 1) * DUCK_GAP
 }
 
-fn dist(a: (f32, f32), b: (f32, f32)) -> f32 {
+pub(super) fn dist(a: (f32, f32), b: (f32, f32)) -> f32 {
     ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt()
 }
 
-fn sign(v: f32) -> f32 {
+pub(super) fn sign(v: f32) -> f32 {
     if v >= 0.0 { 1.0 } else { -1.0 }
 }
 
 /// A body that flies: its mode positions it every frame.
-fn add_flyer(w: &mut World, x: f32, y: f32, kind: Kind, ext: [f32; 4]) -> BodyId {
+pub(super) fn add_flyer(w: &mut World, x: f32, y: f32, kind: Kind, ext: [f32; 4]) -> BodyId {
     let id = w.add_body(x, y, vec![10.0], kind);
     let i = w.body_index(id).unwrap();
     w.bodies[i].fixed = true;
@@ -57,7 +57,7 @@ fn add_flyer(w: &mut World, x: f32, y: f32, kind: Kind, ext: [f32; 4]) -> BodyId
     id
 }
 
-fn add_walker(w: &mut World, x: f32, r: f32, kind: Kind, ext: [f32; 4]) -> BodyId {
+pub(super) fn add_walker(w: &mut World, x: f32, r: f32, kind: Kind, ext: [f32; 4]) -> BodyId {
     let id = w.add_body(x, w.h, vec![r], kind);
     let i = w.body_index(id).unwrap();
     w.bodies[i].support = Some(Support::Ground);
@@ -838,7 +838,7 @@ fn pick_flight(
     bf.until = now + (dist(target, (b.x, b.y)) / 60.0) as f64 + 3.0;
 }
 
-fn update_butterfly(
+pub(super) fn update_butterfly(
     b: &mut Body,
     bf: &mut Butterfly,
     w: &mut World,

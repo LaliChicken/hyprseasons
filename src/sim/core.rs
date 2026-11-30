@@ -330,6 +330,8 @@ pub struct World {
     /// Events for the rest of the program (OpenRGB sparkles, lightning, …).
     pub events: Vec<crate::sim::Event>,
     pub dozers: Vec<crate::sim::dozer::Dozer>,
+    /// How far above the screen's bottom edge the ground is (summer night's grass).
+    pub floor: f32,
 }
 
 impl World {
@@ -353,6 +355,7 @@ impl World {
             cursor_rest: None,
             events: vec![],
             dozers: vec![],
+            floor: 0.0,
         }
     }
 
@@ -604,7 +607,10 @@ impl World {
                 out.push((w.base - h, Support::Win(w.addr.clone(), x - w.left)));
             }
         }
-        out.push((self.h - self.ground.height_under(x, half), Support::Ground));
+        out.push((
+            self.h - self.floor - self.ground.height_under(x, half),
+            Support::Ground,
+        ));
         for (j, o) in self.bodies.iter().enumerate() {
             if j == i
                 || !o.is_ball()
@@ -676,8 +682,9 @@ impl World {
             Some(Support::Ground) => {
                 let half = self.bodies[i].r() * 0.5;
                 let h = self.ground.height_under(self.bodies[i].x, half);
+                let floor = self.floor;
                 let b = &mut self.bodies[i];
-                b.y = self.h - h;
+                b.y = self.h - floor - h;
                 b.hidden = false;
             }
             Some(Support::Body(id, dx)) => {
@@ -756,7 +763,7 @@ impl World {
     /// Surface height (screen y) at a local x on a support.
     pub fn surface_y(&self, support: &Support, lx: f32) -> Option<f32> {
         match support {
-            Support::Ground => Some(self.h - self.ground.height_under(lx, 4.0)),
+            Support::Ground => Some(self.h - self.floor - self.ground.height_under(lx, 4.0)),
             Support::Win(addr, _) => {
                 let w = self.win(addr)?;
                 Some(

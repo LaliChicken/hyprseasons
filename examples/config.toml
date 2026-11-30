@@ -5,7 +5,7 @@
 # The themes/ folder has a complete, commented config for each season — copy
 # one of those over this file for a nicely tuned starting point.
 
-mode = "snow"              # "snow", "rain", "leaves", "spring" or "off"
+mode = "snow"              # "snow", "rain", "leaves", "spring", "night" or "off"
 
 # ── shared ──
 density = 1.0              # how much is falling
@@ -57,6 +57,20 @@ footprints = true
 # ducklings = 3
 # kitten = true
 # shiba = true
+
+# ── summer night ──  (mode = "night"; nothing piles up)
+# firefly_color = "#e6ff8a"
+# grass_colors = ["#2f5a55", "#3a6e62", "#4a8470", "#5c9a78"]
+# firefly_jar = true
+# shooting_stars = true
+# shooting_star_interval = [45.0, 120.0]
+# night_flowers = true
+# owl = true
+# fox = true
+# bats = 2
+# raccoon = true
+# moths = 2
+# crickets = true
 
 # ── OpenRGB (optional) ──
 [rgb]

@@ -6,6 +6,8 @@ pub mod core;
 pub mod dozer;
 pub mod kinds;
 pub mod leaves;
+pub mod night;
+pub mod nightfolk;
 pub mod rain;
 pub mod snow;
 pub mod snowfolk;
@@ -27,6 +29,8 @@ pub enum Event {
     Gust,
     /// A spring sun-shower of this many seconds is starting.
     Shower(f32),
+    /// A summer-night shooting star is crossing the screen.
+    ShootingStar,
 }
 
 pub enum ModeSim {
@@ -34,6 +38,7 @@ pub enum ModeSim {
     Rain(rain::RainSim),
     Leaves(leaves::LeavesSim),
     Spring(spring::SpringSim),
+    Night(night::NightSim),
 }
 
 pub enum ModeCtl {
@@ -41,6 +46,7 @@ pub enum ModeCtl {
     Rain(rain::RainCtl),
     Leaves(leaves::LeavesCtl),
     Spring(spring::SpringCtl),
+    Night(night::NightCtl),
 }
 
 impl ModeSim {
@@ -50,6 +56,7 @@ impl ModeSim {
             ModeSim::Leaves(s) => s.shaken(w, spots),
             ModeSim::Spring(s) => s.shaken(w, spots),
             ModeSim::Snow(_) | ModeSim::Rain(_) => w.shaken_debris(spots),
+            ModeSim::Night(_) => {} // nothing piles up at night
         }
     }
 }
@@ -94,6 +101,7 @@ impl Engine {
             ModeKind::Rain => ModeCtl::Rain(rain::RainCtl::new(&cfg)),
             ModeKind::Leaves => ModeCtl::Leaves(leaves::LeavesCtl::new(&cfg)),
             ModeKind::Spring => ModeCtl::Spring(spring::SpringCtl::new(&cfg)),
+            ModeKind::Night => ModeCtl::Night(night::NightCtl::new(&cfg)),
         };
         Engine {
             wind: cfg.wind,
@@ -113,6 +121,10 @@ impl Engine {
 
     /// Send bulldozers out on every visible monitor.
     pub fn bulldoze(&mut self, now: f64) {
+        if self.mode() == ModeKind::Night {
+            log::info!("nothing to bulldoze at night");
+            return;
+        }
         let n: usize = self
             .monitors
             .iter_mut()
@@ -140,6 +152,7 @@ impl Engine {
             ModeKind::Rain => ModeSim::Rain(rain::RainSim::new(&mut world, &self.cfg)),
             ModeKind::Leaves => ModeSim::Leaves(leaves::LeavesSim::new(&mut world, &self.cfg)),
             ModeKind::Spring => ModeSim::Spring(spring::SpringSim::new(&mut world, &self.cfg)),
+            ModeKind::Night => ModeSim::Night(night::NightSim::new(&mut world, &self.cfg)),
         };
         self.monitors.push(Monitor {
             name: name.to_string(),
@@ -327,6 +340,7 @@ impl Engine {
                     let got = match &mut m.sim {
                         ModeSim::Leaves(s) => s.wipe(w, a, b, dt, r),
                         ModeSim::Spring(s) => s.wipe(w, a, b, dt, r),
+                        ModeSim::Night(s) => s.wipe(w, a, b, dt, r),
                         _ => w.wipe(a, b, dt, r),
                     };
                     if got > 0.0 {
@@ -334,7 +348,7 @@ impl Engine {
                             ModeCtl::Snow(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Leaves(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Spring(c) => c.on_wiped(now, mi, got),
-                            ModeCtl::Rain(_) => {}
+                            ModeCtl::Rain(_) | ModeCtl::Night(_) => {}
                         }
                     }
                 }
@@ -345,6 +359,7 @@ impl Engine {
                 ModeSim::Rain(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Leaves(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Spring(s) => s.step(w, cfg, dt, tf, self.wind, now),
+                ModeSim::Night(s) => s.step(w, cfg, dt, tf, self.wind, now),
             }
             let spilled = dozer::step(w, now, dt);
             if !spilled.is_empty() {
@@ -363,6 +378,9 @@ impl Engine {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
             ModeCtl::Spring(c) => {
+                c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
+            }
+            ModeCtl::Night(c) => {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
         }
@@ -386,6 +404,7 @@ impl Engine {
             ModeSim::Rain(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Leaves(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Spring(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
+            ModeSim::Night(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
         dozer::emit(&m.world, sprites, &mut m.frame, now);
     }
@@ -531,6 +550,7 @@ impl Engine {
             ModeSim::Rain(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Leaves(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Spring(s) => s.on_click(&mut m.world, id, now),
+            ModeSim::Night(s) => s.on_click(&mut m.world, id, now),
         }
     }
 

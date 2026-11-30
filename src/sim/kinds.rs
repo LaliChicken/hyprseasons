@@ -20,6 +20,14 @@ pub enum Kind {
     Duckling(Duckling),
     Kitten(Kitten),
     Shiba(Shiba),
+    Owl(Owl),
+    Fox(Fox),
+    Bat(Bat),
+    Raccoon(Raccoon),
+    Moth(Butterfly),
+    Cricket(Cricket),
+    Jar(Jar),
+    Star(Star),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -255,4 +263,118 @@ pub struct Shiba {
     pub next_hop: f64,
     pub kick_t: f32,
     pub rolling: bool,
+}
+
+// ───────────── summer night ─────────────
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum OwlState {
+    Perch,
+    Fly,
+}
+
+#[derive(Clone, Debug)]
+pub struct Owl {
+    pub state: OwlState,
+    /// Head turn: -1 left, 0 ahead, 1 right.
+    pub look: i32,
+    pub next_blink: f64,
+    pub blink_until: f64,
+    pub hoo_until: f64,
+    pub next_hoo: f64,
+    pub ruffle: f32,
+    pub next_move: f64,
+    /// Where it's flying to: a window (address, x along it) or the grass (None).
+    pub dest: Option<(String, f32)>,
+    pub dest_x: f32,
+    pub from: (f32, f32),
+    pub fly_t: f32,
+    pub fly_len: f32,
+    /// Where it sat last frame (to notice its window being flung).
+    pub last: Option<(f32, f32)>,
+    pub hidden_since: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FoxState {
+    Walk,
+    Sit,
+    Pounce,
+    Nap,
+    Wag,
+}
+
+#[derive(Clone, Debug)]
+pub struct Fox {
+    pub facing: f32,
+    pub state: FoxState,
+    pub until: f64,
+    pub next_pounce: f64,
+    pub awake_since: f64,
+    pub yip_until: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BatState {
+    Fly,
+    Hang,
+    Wrap,
+    Flee,
+}
+
+#[derive(Clone, Debug)]
+pub struct Bat {
+    pub state: BatState,
+    pub facing: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub target: (f32, f32),
+    pub until: f64,
+    pub phase: f32,
+    /// Window bottom it hangs from (address, x along it).
+    pub hang: Option<(String, f32)>,
+    pub next_hang: f64,
+    pub eek_until: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CoonState {
+    Hidden,
+    Peek,
+    Sneak,
+    Freeze,
+    Scurry,
+    Wave,
+}
+
+#[derive(Clone, Debug)]
+pub struct Raccoon {
+    pub state: CoonState,
+    pub facing: f32,
+    pub until: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Cricket {
+    pub facing: f32,
+    pub chirp_until: f64,
+    pub next_chirp: f64,
+    pub hush_until: f64,
+    pub next_note: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Jar {
+    /// Fireflies inside.
+    pub count: usize,
+    /// When the lid popped (it fades away after).
+    pub opened: Option<f64>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Star {
+    pub vx: f32,
+    pub vy: f32,
+    pub born: f64,
+    pub life: f32,
 }

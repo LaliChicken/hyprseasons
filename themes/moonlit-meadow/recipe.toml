@@ -1,0 +1,37 @@
+# Built by: hyprseasons make-theme themes/moonlit-meadow
+name = "Moonlit Meadow"
+base = "Rosé Pine"             # colours, GTK theme, icons and cursor come from here
+
+# hypr.theme settings. "block:key" adds the key to that block if the base
+# theme doesn't have it yet.
+set = [
+  ["col.active_border", "rgba(f6c177ff) rgba(c4a7e7ff) 45deg # firefly gold to iris"],
+  ["col.inactive_border", "rgba(31748f99) rgba(9ccfd899) 45deg"],
+  ["col.border_active", "rgba(f6c177ff) rgba(c4a7e7ff) 45deg"],
+  ["col.border_inactive", "rgba(31748f99) rgba(9ccfd899) 45deg"],
+  ["col.border_locked_active", "rgba(f6c177ff) rgba(c4a7e7ff) 45deg"],
+  ["col.border_locked_inactive", "rgba(31748f99) rgba(9ccfd899) 45deg"],
+  # tinted frosted glass
+  ["decoration:active_opacity", "0.84"],
+  ["decoration:inactive_opacity", "0.76"],
+  ["decoration:blur:size", "8"],
+  ["decoration:blur:passes", "3"],
+  ["decoration:blur:vibrancy", "0.25"],
+  ["decoration:blur:noise", "0.02"],
+  ["decoration:blur:contrast", "0.95"],
+  ["decoration:blur:brightness", "0.85"],
+]
+
+# Wallpapers copied from other HyDE themes if you have them ("Theme/file").
+# The first one found becomes the default.
+wallpapers = [
+  "Rosé Pine/mushrooms_1.png",
+  "Rosé Pine/mushrooms_2.png",
+  "Rosé Pine/mushrooms_3.png",
+  "Rosé Pine/mushrooms_4.png",
+  "Eternal Arctic/kimi_no_nawa.png",
+  "Eternal Arctic/spirited-away.png",
+  "Frosted Glass/cloudy_crescent.png",
+  "Pixel Dream/ghibli_2.jpg",
+  "Obsidian-Purple/forest.jpg",
+]

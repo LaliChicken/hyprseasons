@@ -70,6 +70,20 @@ ducklings = 3
 kitten = true
 shiba = true
 
+# night (summer night)
+firefly_color = "#e6ff8a"
+grass_colors = ["#2f5a55", "#3a6e62", "#4a8470", "#5c9a78"]
+firefly_jar = true
+shooting_stars = true
+shooting_star_interval = [45.0, 120.0]
+owl = true
+fox = true
+bats = 2
+raccoon = true
+moths = 2
+crickets = true
+night_flowers = true
+
 [rgb]
 enabled = false
 fps = 20
@@ -87,6 +101,8 @@ leaf_colors = ["#cc241d", "#fabd2f", "#98971a", "#d65d0e", "#fe8019"]
 gust_color = "#fabd2f"
 petal_colors = ["#ffb7c9", "#ff8fb1", "#fff0f5", "#ffc8dd"]
 shower_color = "#a8d8ff"
+firefly_color = "#d8ff5a"
+star_color = "#f4f0ff"
 "##;
 
 const RAIN: &str = r##"
@@ -116,12 +132,22 @@ brush_radius = 24.0
 color = "#ff9ec4"
 "##;
 
+const NIGHT: &str = r##"
+wind = 6.0
+max_pile_window = 0.0
+max_pile_ground = 0.0
+brush_radius = 26.0
+[rgb]
+color = "#1b1838"
+"##;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModeKind {
     Snow,
     Rain,
     Leaves,
     Spring,
+    Night,
 }
 
 impl ModeKind {
@@ -131,6 +157,9 @@ impl ModeKind {
             "rain" | "storm" | "thunder" => Some(ModeKind::Rain),
             "leaves" | "autumn" | "fall" => Some(ModeKind::Leaves),
             "spring" | "sakura" | "blossom" => Some(ModeKind::Spring),
+            "night" | "summer-night" | "summer_night" | "fireflies" | "firefly" => {
+                Some(ModeKind::Night)
+            }
             _ => None,
         }
     }
@@ -141,6 +170,7 @@ impl ModeKind {
             ModeKind::Rain => "rain",
             ModeKind::Leaves => "leaves",
             ModeKind::Spring => "spring",
+            ModeKind::Night => "night",
         }
     }
 }
@@ -163,6 +193,8 @@ pub struct RgbConfig {
     pub gust_color: String,
     pub petal_colors: Vec<String>,
     pub shower_color: String,
+    pub firefly_color: String,
+    pub star_color: String,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -226,6 +258,19 @@ pub struct Config {
     pub ducklings: u32,
     pub kitten: bool,
     pub shiba: bool,
+    // night
+    pub firefly_color: String,
+    pub grass_colors: Vec<String>,
+    pub firefly_jar: bool,
+    pub shooting_stars: bool,
+    pub shooting_star_interval: [f32; 2],
+    pub owl: bool,
+    pub fox: bool,
+    pub bats: u32,
+    pub raccoon: bool,
+    pub moths: u32,
+    pub crickets: bool,
+    pub night_flowers: bool,
     pub rgb: RgbConfig,
 }
 
@@ -264,6 +309,7 @@ impl Config {
             ModeKind::Rain => RAIN,
             ModeKind::Leaves => LEAVES,
             ModeKind::Spring => SPRING,
+            ModeKind::Night => NIGHT,
         };
         merge(
             &mut t,
@@ -297,6 +343,8 @@ fn normalise(v: toml::Value) -> toml::Value {
         "port",
         "butterflies",
         "ducklings",
+        "bats",
+        "moths",
         "extra_servers",
     ];
     fn walk(key: &str, v: toml::Value) -> toml::Value {
@@ -336,6 +384,11 @@ mod tests {
         assert_eq!(p.rgb.color, "#ff9ec4");
         assert_eq!(ModeKind::parse("Sakura"), Some(ModeKind::Spring));
         assert!(!p.behind());
+        let n = Config::defaults(ModeKind::Night);
+        assert_eq!(n.max_pile_ground, 0.0);
+        assert_eq!(n.bats, 2);
+        assert_eq!(n.rgb.color, "#1b1838");
+        assert_eq!(ModeKind::parse("fireflies"), Some(ModeKind::Night));
         assert!(Config::from_str("placement = \"Behind\"").unwrap().behind());
     }
 
@@ -370,6 +423,8 @@ mod tests {
         }
         let sp = Config::load(&root.join("themes/sakura-picnic/hyprseasons.toml")).unwrap();
         assert_eq!(sp.mode_kind(), ModeKind::Spring);
+        let mm = Config::load(&root.join("themes/moonlit-meadow/hyprseasons.toml")).unwrap();
+        assert_eq!(mm.mode_kind(), ModeKind::Night);
     }
 
     #[test]

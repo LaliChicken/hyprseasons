@@ -1,0 +1,39 @@
+# hyprseasons: Moonlit Meadow — a cozy summer night with fireflies.
+# Apply changes with `hyprseasons reload`.
+
+mode = "night"
+
+density = 1.0              # how many fireflies (1.0 ≈ 70 on a 3440x1440 screen)
+wind = 6.0                 # a gentle breeze in the grass (negative blows left)
+brush_radius = 26.0        # brush the cursor through the grass and flowers
+fps = 60
+
+firefly_color = "#e6ff8a"
+grass_colors = ["#2f5a55", "#3a6e62", "#4a8470", "#5c9a78"]
+
+# Fireflies blink and drift, swarm round a resting cursor and scatter from a quick one.
+firefly_jar = true         # draw a circle through fireflies to catch them in a jar; click it to let them go
+shooting_stars = true      # click one to make a wish
+shooting_star_interval = [45.0, 120.0]  # seconds between shooting stars
+night_flowers = true       # moonflowers and glowing mushrooms in the grass puff spores when brushed
+
+owl = true                 # sits on a window top and watches your cursor; click for a "hoo!"
+fox = true                 # a fox cub pads through the grass, pounces at fireflies, naps (rest the cursor on it to pet it)
+bats = 2                   # hang upside down under windows; click one to make it wrap up in its wings
+raccoon = true             # sneaks about with a lantern and freezes if the cursor comes near
+moths = 2                  # luna moths flutter round a resting cursor like it's a lamp
+crickets = true            # chirp in the grass; hover near one to hush it
+
+monitors = []              # e.g. ["DP-1"]; empty = all monitors
+placement = "front"        # "behind" draws the night on the wallpaper only, under your windows
+
+# Dim indigo PC lighting with fireflies blinking on it (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#1b1838"
+firefly_color = "#d8ff5a"
+star_color = "#f4f0ff"     # shooting stars streak along every strip
+fps = 20
+exclude = []
+reverse = []
+extra_servers = []         # e.g. [6743] to also drive an OpenLinkHub (Corsair iCUE LINK) hub

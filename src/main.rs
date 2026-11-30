@@ -28,7 +28,7 @@ pub fn wall_clock() -> f64 {
 }
 
 const HELP: &str = "\
-hyprseasons — cozy weather for Hyprland (snow, rain & thunder, autumn leaves, spring blossoms)
+hyprseasons — cozy weather for Hyprland (snow, rain & thunder, autumn leaves, spring blossoms, summer-night fireflies)
 
 USAGE:
     hyprseasons [OPTIONS]            run the daemon
@@ -49,7 +49,7 @@ COMMANDS:
 
 OPTIONS:
     -c, --config <FILE>   always use this config (ignores HyDE themes)
-    -m, --mode <MODE>     force snow | rain | leaves | spring
+    -m, --mode <MODE>     force snow | rain | leaves | spring | night
     -d, --debug           log every click on the overlay
     -h, --help            this help
     -V, --version         version
@@ -115,7 +115,7 @@ fn main() {
                 i += 1;
                 mode = args.get(i).and_then(|m| config::ModeKind::parse(m));
                 if mode.is_none() {
-                    eprintln!("unknown mode (use snow, rain, leaves or spring)");
+                    eprintln!("unknown mode (use snow, rain, leaves, spring or night)");
                     std::process::exit(2);
                 }
             }

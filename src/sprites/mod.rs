@@ -2,6 +2,7 @@
 
 pub mod dozer;
 pub mod leaves;
+pub mod night;
 pub mod painter;
 pub mod rain;
 pub mod sheet;

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- New season: **summer night** (`mode = "night"`, theme recipe **Moonlit
+  Meadow**). Fireflies blink and drift (with the odd synchronised wave), gather
+  round a resting cursor, and can be caught in a jar with a drawn circle.
+  Shooting stars grant wishes, moonflowers and glowing mushrooms puff spores,
+  and an owl, a fox cub, bats, a raccoon, luna moths and crickets live in a
+  strip of grass along the bottom. Nothing piles up. OpenRGB gets blinking
+  fireflies on a dim indigo base and a streak for each shooting star.
+- Theme recipes: `set` keys written as a block path (`decoration:blur:size`)
+  are added to the base theme when missing. Moonlit Meadow uses it for its
+  frosted-glass windows.
 - New season: **spring** (`mode = "spring"`, theme recipe **Sakura Picnic**).
   Sakura petals pile up softly; draw a circle to make a petal heart. A garden
   grows and blooms on window tops, paper lanterns sway, sun-showers pass now

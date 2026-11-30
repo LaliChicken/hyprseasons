@@ -268,6 +268,7 @@ enum Fx {
     Rain,
     Leaves,
     Spring,
+    Night,
 }
 
 struct Flake {
@@ -330,6 +331,9 @@ impl ZoneFx {
         rng: &mut Rng,
     ) -> Vec<f32> {
         let n = self.n;
+        if self.fx == Fx::Night {
+            return self.fireflies(dt, t, rng);
+        }
         let mut out = vec![0.0f32; n];
         // leaves and petals are multicoloured and pile up gently
         let leaves = matches!(self.fx, Fx::Leaves | Fx::Spring);
@@ -339,14 +343,14 @@ impl ZoneFx {
                 Fx::Leaves => 0.07,
                 Fx::Spring => 0.09,
                 Fx::Rain => 0.45,
-                Fx::Snow => 0.12,
+                Fx::Snow | Fx::Night => 0.12,
             };
             if rng.chance(dt * wid as f32 * rate) {
                 let speed = match self.fx {
                     Fx::Leaves => rng.range(1.0, 2.0),
                     Fx::Spring => rng.range(0.8, 1.6),
                     Fx::Rain => rng.range(8.0, 13.0),
-                    Fx::Snow => rng.range(2.0, 4.0),
+                    Fx::Snow | Fx::Night => rng.range(2.0, 4.0),
                 };
                 let color = rng.below(palette.len().max(1));
                 self.flakes.push(Flake {
@@ -442,7 +446,7 @@ impl ZoneFx {
                     n as f32 / 0.4,
                     0.5,
                 ),
-                Fx::Snow => (
+                Fx::Snow | Fx::Night => (
                     (n as f32 * 0.05).max(0.6),
                     n as f32 / 3.5,
                     n as f32 / 1.8,
@@ -524,6 +528,65 @@ impl ZoneFx {
         for (k, o) in out.iter_mut().enumerate() {
             *o = (*o + 0.06 * ((t * 0.8 + self.phase[k]).sin() * 0.5 + 0.5)).clamp(0.0, 1.0);
         }
+        out
+    }
+}
+
+impl ZoneFx {
+    /// Summer night: fireflies blink on and off, drifting a little while lit.
+    /// `flakes` hold them: x/y position, `speed` is age (s), `color` a seed.
+    fn fireflies(&mut self, dt: f32, t: f32, rng: &mut Rng) -> Vec<f32> {
+        const LIFE: f32 = 1.3;
+        let n = self.n;
+        let mut out = vec![0.03f32; n];
+        let blink = |age: f32| (age / LIFE * std::f32::consts::PI).sin().max(0.0).powi(2);
+        let (hgt, wid, mp) = match self.matrix.clone() {
+            Some(m) => m,
+            None => (1, n, (0..n as u32).collect()),
+        };
+        let cells = hgt * wid;
+        let want = if n < 4 {
+            n as f32 * 0.35
+        } else {
+            (cells as f32 / 10.0).max(1.0)
+        };
+        if (self.flakes.len() as f32) < want && rng.chance(dt * want.max(0.3) * 0.9) {
+            self.flakes.push(Flake {
+                x: rng.range(0.0, wid as f32),
+                y: rng.range(0.0, hgt as f32),
+                speed: 0.0,
+                color: rng.below(1000),
+            });
+        }
+        let mut grid = vec![0.0f32; cells];
+        self.flakes.retain_mut(|f| {
+            f.speed += dt;
+            if f.speed > LIFE {
+                return false;
+            }
+            let seed = f.color as f32;
+            f.x = (f.x + (t * 0.9 + seed).sin() * 0.6 * dt).clamp(0.0, wid as f32 - 0.01);
+            f.y = (f.y + (t * 0.7 + seed * 1.7).cos() * 0.4 * dt).clamp(0.0, hgt as f32 - 0.01);
+            let b = blink(f.speed);
+            for (k, g) in grid.iter_mut().enumerate() {
+                let (gx, gy) = ((k % wid) as f32 + 0.5, (k / wid) as f32 + 0.5);
+                let d2 = (gx - f.x).powi(2) + (gy - f.y).powi(2);
+                if d2 < 4.0 {
+                    *g = g.max(b * (-d2 / 0.7).exp());
+                }
+            }
+            true
+        });
+        for (k, &led) in mp.iter().enumerate() {
+            let led = led as usize;
+            if led < n && k < cells {
+                out[led] = out[led].max(grid[k]);
+            }
+        }
+        if self.reverse && self.matrix.is_none() {
+            out.reverse();
+        }
+        self.colors = None;
         out
     }
 }
@@ -713,6 +776,7 @@ impl Worker {
             ModeKind::Rain => Fx::Rain,
             ModeKind::Leaves => Fx::Leaves,
             ModeKind::Spring => Fx::Spring,
+            ModeKind::Night => Fx::Night,
         };
         let base = rgb(&self.cfg.color);
         let accent = rgb(match self.mode {
@@ -724,6 +788,7 @@ impl Worker {
                 .petal_colors
                 .first()
                 .unwrap_or(&self.cfg.snow_color),
+            ModeKind::Night => &self.cfg.firefly_color,
         });
         let flash_col = rgb(&self.cfg.flash_color);
         let gust_col = rgb(&self.cfg.gust_color);
@@ -733,6 +798,7 @@ impl Worker {
             _ => vec![accent],
         };
         let shower_col = rgb(&self.cfg.shower_color);
+        let star_col = rgb(&self.cfg.star_color);
         let mut rng = Rng::from_time();
         let port = self.port;
         let setup = |c: &mut Client,
@@ -769,6 +835,7 @@ impl Worker {
         let mut last = t0;
         let (mut flash, mut bolt_at, mut gust_at) = (0.0f32, None::<Instant>, None::<Instant>);
         let (mut shower_at, mut shower_len) = (None::<Instant>, 1.0f32);
+        let mut star_at = None::<Instant>;
         let wall0 = crate::wall_clock();
         loop {
             match self
@@ -784,6 +851,7 @@ impl Worker {
                         shower_at = Some(Instant::now());
                         shower_len = len;
                     }
+                    Event::ShootingStar => star_at = Some(Instant::now()),
                 },
                 Err(_) => {}
             }
@@ -801,6 +869,7 @@ impl Worker {
                         shower_at = Some(Instant::now());
                         shower_len = len;
                     }
+                    Ok(Msg::Event(Event::ShootingStar)) => star_at = Some(Instant::now()),
                     Err(TryRecvError::Empty) => break,
                 }
             }
@@ -829,6 +898,7 @@ impl Worker {
                 }
             });
             let gage = gust_at.map_or(9.0, |g| (now - g).as_secs_f32());
+            let sage = star_at.map_or(9.0, |g| (now - g).as_secs_f32());
             let shower = shower_at.map_or(0.0, |g| {
                 let a = (now - g).as_secs_f32();
                 if a < shower_len {
@@ -839,7 +909,7 @@ impl Worker {
             });
             for dev in &mut devs {
                 let slow = matches!(dev.d.kind, 0..=2); // motherboard, DRAM, GPU over i2c
-                if now < dev.next && bolt < 0.01 && gage >= 1.0 {
+                if now < dev.next && bolt < 0.01 && gage >= 1.0 && sage >= 0.8 {
                     continue;
                 }
                 let ddt = if slow { dt * 3.0 } else { dt };
@@ -882,6 +952,21 @@ impl Worker {
                             if wave > i {
                                 i = wave;
                                 a = gust_col;
+                            }
+                        }
+                        if sage < 0.8 {
+                            // a shooting star streaks along every strip, tail trailing
+                            let pos = k as f32 / n.max(1) as f32;
+                            let head = sage / 0.55;
+                            let behind = head - pos;
+                            let streak = if behind >= 0.0 {
+                                (-behind / 0.12).exp()
+                            } else {
+                                (-(behind / 0.03).powi(2)).exp()
+                            } * (1.0 - sage / 0.8);
+                            if streak > i {
+                                i = streak;
+                                a = star_col;
                             }
                         }
                         let mut c = [0.0f32; 3];
@@ -997,7 +1082,7 @@ mod tests {
             start: 2,
             matrix: None,
         };
-        for fx in [Fx::Snow, Fx::Rain, Fx::Leaves, Fx::Spring] {
+        for fx in [Fx::Snow, Fx::Rain, Fx::Leaves, Fx::Spring, Fx::Night] {
             let mut a = ZoneFx::new(&kb, false, fx, true, &mut rng);
             let mut b = ZoneFx::new(&strip, false, fx, true, &mut rng);
             let mut c = ZoneFx::new(&one, false, fx, true, &mut rng);

@@ -1,15 +1,16 @@
-# hyprseasons ❄️🌧️🍂🌸
+# hyprseasons ❄️🌧️🍂🌸🌙
 
 Cozy, interactive weather for your [Hyprland](https://hyprland.org) desktop.
 
 Snow piles up on top of your windows and you can wipe it off with the cursor,
 roll it into snowballs and build snowmen. Or switch to a cute thunderstorm with
 puddles, frogs and a rubber duck, to an autumn day with a hedgehog trundling
-through leaf piles, or to a spring picnic under falling cherry blossoms. It can
-mirror the weather on your PC lights through [OpenRGB](https://openrgb.org) too.
+through leaf piles, to a spring picnic under falling cherry blossoms, or to a
+summer night of fireflies, owls and shooting stars. It can mirror the weather
+on your PC lights through [OpenRGB](https://openrgb.org) too.
 
 <!-- Record a short clip of each season and drop them here:
-![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) ![spring](docs/spring.gif) -->
+![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) ![spring](docs/spring.gif) ![night](docs/night.gif) -->
 
 It runs as a small Rust daemon that draws on a click-through overlay with the
 GPU, using about 3% of one CPU core.
@@ -73,6 +74,29 @@ GPU, using about 3% of one CPU core.
 - A **shiba inu** trots about and sits for a resting cursor, tail wagging.
   Click it for the **zoomies**, then it flops down happily.
 
+### 🌙 Summer night (`mode = "night"`)
+Nothing piles up on this one: a thin strip of grass runs along the bottom of
+the screen and the night folk live in it.
+- **Fireflies** drift and blink, each on its own rhythm, and now and then a wave
+  of them flashes together. They gather round a resting cursor and scatter from
+  a quick one. Draw a circle through some to catch them in a **mason jar**;
+  click the jar to let them go.
+- **Shooting stars** streak across the top of the screen. Click one to make a
+  wish.
+- **Moonflowers** open and glowing **mushrooms** shine in the grass. Brush past
+  them for a puff of glowing spores, and watch the grass rustle.
+- An **owl** sits on a window top, blinks, and turns its head to follow your
+  cursor. Click it for a "hoo!". If its window closes or gets flung, it flies
+  off to another one.
+- A **fox cub** pads through the grass, pounces at low fireflies and curls up to
+  nap. Rest the cursor on it to pet it and it wags.
+- Little **bats** flutter about and hang upside down under windows. Click one
+  and it wraps itself up in its wings.
+- A **raccoon** peeks out of the grass and sneaks along with a tiny lantern. It
+  freezes if your cursor comes near, then scurries off.
+- **Luna moths** circle a resting cursor like it's a lamp, and **crickets**
+  chirp little notes that hush when you hover over them.
+
 Everything you can click or drag catches the mouse. Every other click goes
 straight through to your windows. Fullscreen windows (games, videos) hide the
 weather on that monitor.
@@ -119,11 +143,11 @@ hyprseasons picks its config in this order:
    are left alone.
 3. `~/.config/hyprseasons/config.toml`. Start from
    [`examples/config.toml`](examples/config.toml) and set `mode` to `snow`,
-   `rain`, `leaves`, `spring` or `off`.
+   `rain`, `leaves`, `spring`, `night` or `off`.
 
 ### HyDE themes
 
-`themes/` has four ready-made theme **recipes**. Each one builds a full HyDE
+`themes/` has five ready-made theme **recipes**. Each one builds a full HyDE
 theme from a base theme you already have, and gathers wallpapers from your
 other installed themes:
 
@@ -133,6 +157,7 @@ other installed themes:
 | **Pitter Patter** | Catppuccin Mocha | rain |
 | **Hedgehog Hollow** | Gruvbox Retro | leaves |
 | **Sakura Picnic** | Material Sakura | spring |
+| **Moonlit Meadow** | Rosé Pine | night (with frosted-glass windows) |
 
 ```sh
 hyprseasons make-theme themes/winter-frost     # or: ./scripts/install.sh --themes
@@ -140,8 +165,11 @@ hyprseasons make-theme themes/winter-frost     # or: ./scripts/install.sh --them
 
 Then pick it in HyDE's theme selector. No wallpapers ship with the project, so
 add your own to the theme's `wallpapers/` folder. The recipes only pick
-wallpapers of at least 3440x1440, so they stay crisp on ultrawide and 4K screens. To give any other theme
-weather, drop a `hyprseasons.toml` into its folder.
+wallpapers of at least 3440x1440, so they stay crisp on ultrawide and 4K
+screens. A recipe's `set` list changes `hypr.theme` settings; a key written
+with its block, like `decoration:active_opacity`, is added if the base theme
+doesn't have it. To give any other theme weather, drop a `hyprseasons.toml`
+into its folder.
 
 ## Controls
 
@@ -154,7 +182,7 @@ weather, drop a `hyprseasons.toml` into its folder.
 | `hyprseasons status` | what's running |
 | `hyprseasons quit` | stop the daemon |
 | `hyprseasons behind [on\|off]` | draw the weather behind your windows (on the wallpaper only), or in front again |
-| `hyprseasons bulldoze` | send bulldozers to clear every pile: little ones along the window tops, then a big one along the bottom |
+| `hyprseasons bulldoze` | send bulldozers to clear every pile: little ones along the window tops, then a big one along the bottom (nothing to clear at night) |
 
 Bind them in Hyprland, for example (Lua config):
 
@@ -212,7 +240,7 @@ These are the ones you're most likely to tweak:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `snow` | `snow`, `rain`, `leaves`, `spring` or `off` |
+| `mode` | `snow` | `snow`, `rain`, `leaves`, `spring`, `night` or `off` |
 | `density` | `1.0` | how much is falling |
 | `wind` | per mode | sideways drift (px/s) |
 | `accumulation_rate` | `1.0` | pile and puddle growth speed |
@@ -220,7 +248,7 @@ These are the ones you're most likely to tweak:
 | `fps` | `60` | frame rate cap |
 | `monitors` | `[]` | limit to these outputs |
 | `placement` | `front` | `behind` keeps the weather under your windows |
-| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `fairy_lights`, `lanterns`, … |
+| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `owl`, `fairy_lights`, `lanterns`, … |
 
 ## Troubleshooting
 
@@ -244,7 +272,8 @@ heightmaps.
 
 ```
 src/
-  sim/      core physics + snow, snowfolk, rain, leaves, spring, springfolk
+  sim/      core physics + snow, snowfolk, rain, leaves, spring, springfolk,
+            night, nightfolk, dozer
   sprites/  every critter and prop, painted with tiny-skia
   render/   wgpu pipelines (sprites, piles) and the frame format
   wl.rs     Wayland: layer surfaces, pointer, frame loop
