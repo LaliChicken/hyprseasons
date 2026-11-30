@@ -740,6 +740,9 @@ impl RainCtl {
         }
         if now >= self.next_strike {
             self.next_strike = now + self.rng.range(lo, hi) as f64;
+            if cfg.behind() {
+                return; // no lightning while the weather is behind windows
+            }
             let vis: Vec<usize> = (0..mons.len()).filter(|&i| !mons[i].world.hidden).collect();
             if vis.is_empty() {
                 return;
@@ -826,5 +829,24 @@ mod tests {
             }
         }
         assert!(under < 15, "{under} drops got under the umbrella");
+    }
+
+    #[test]
+    fn no_lightning_behind_windows() {
+        let strikes = |placement: &str| {
+            let mut cfg = Config::defaults(ModeKind::Rain);
+            cfg.lightning_interval = [0.5, 1.0];
+            cfg.placement = placement.into();
+            let mut e = crate::sim::Engine::new(cfg, 0.0);
+            e.add_monitor("DP", 0.0, 0.0, 3440.0, 1440.0);
+            let mut t = 0.0;
+            for _ in 0..(60 * 10) {
+                t += 1.0 / 60.0;
+                e.tick(None, 1.0 / 60.0, t, t);
+            }
+            e.events.iter().filter(|e| **e == Event::Lightning).count()
+        };
+        assert!(strikes("front") > 3);
+        assert_eq!(strikes("behind"), 0);
     }
 }

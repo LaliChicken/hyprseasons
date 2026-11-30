@@ -41,6 +41,9 @@ COMMANDS:
     reload      re-read the config
     status      what's running right now
     quit        stop the daemon
+    behind [on|off]
+                draw the weather behind windows (on the wallpaper only), or in front again
+    bulldoze    send bulldozers to clear the piles on window tops and the ground
     make-theme <RECIPE_DIR> [--force]
                 build a HyDE theme from a recipe in themes/ (needs HyDE)
 
@@ -112,12 +115,21 @@ fn main() {
                 i += 1;
                 mode = args.get(i).and_then(|m| config::ModeKind::parse(m));
                 if mode.is_none() {
-                    eprintln!("unknown mode (use snow, rain or leaves)");
+                    eprintln!("unknown mode (use snow, rain, leaves or spring)");
                     std::process::exit(2);
                 }
             }
             cmd if control::Cmd::parse(cmd).is_some() => {
-                match control::send(cmd) {
+                // `behind` takes an optional on|off
+                let mut line = cmd.to_string();
+                if cmd == "behind"
+                    && let Some(a) = args
+                        .get(i + 1)
+                        .filter(|a| matches!(a.as_str(), "on" | "off"))
+                {
+                    line = format!("behind {a}");
+                }
+                match control::send(&line) {
                     Ok(reply) => println!("{reply}"),
                     Err(e) => {
                         eprintln!("{e}");

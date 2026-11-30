@@ -17,6 +17,7 @@ brush_radius = 22.0
 fps = 60
 monitors = []
 time_scale = 1.0
+placement = "front"
 
 # snow
 flake_color = "#ffffff"
@@ -176,6 +177,8 @@ pub struct Config {
     pub fps: u32,
     pub monitors: Vec<String>,
     pub time_scale: f32,
+    /// "front" (over windows) or "behind" (only on the wallpaper).
+    pub placement: String,
     // snow
     pub flake_color: String,
     pub pile_color_top: String,
@@ -238,6 +241,11 @@ fn merge(base: &mut toml::Table, over: &toml::Table) {
 }
 
 impl Config {
+    /// Weather drawn behind windows, on the wallpaper only.
+    pub fn behind(&self) -> bool {
+        self.placement.trim().eq_ignore_ascii_case("behind")
+    }
+
     pub fn mode_kind(&self) -> ModeKind {
         ModeKind::parse(&self.mode).unwrap_or(ModeKind::Snow)
     }
@@ -327,6 +335,8 @@ mod tests {
         assert_eq!(p.ducklings, 3);
         assert_eq!(p.rgb.color, "#ff9ec4");
         assert_eq!(ModeKind::parse("Sakura"), Some(ModeKind::Spring));
+        assert!(!p.behind());
+        assert!(Config::from_str("placement = \"Behind\"").unwrap().behind());
     }
 
     #[test]

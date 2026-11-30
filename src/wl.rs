@@ -91,6 +91,8 @@ pub struct App {
     outs: Vec<Out>,
     gate: Gate,
     user_off: bool,
+    /// `hyprseasons behind` overrides the config's placement until restart.
+    behind: Option<bool>,
     run: Option<Run>,
     hypr: Hypr,
     debug: bool,
@@ -149,6 +151,9 @@ impl App {
             .enabled
             .then(|| RgbHandle::start(cfg.rgb.clone(), cfg.mode_kind()));
         let mut engine = Engine::new(cfg, self.border);
+        if let Some(b) = self.behind {
+            engine.cfg.placement = if b { "behind" } else { "front" }.into();
+        }
         engine.debug = self.debug;
         let now = wall_clock();
         self.run = Some(Run {
@@ -172,6 +177,10 @@ impl App {
                 rgb.stop();
             }
         }
+        self.drop_layers();
+    }
+
+    fn drop_layers(&mut self) {
         for o in &mut self.outs {
             o.target = None; // wgpu surface before the wl_surface
             o.layer = None;
@@ -180,15 +189,39 @@ impl App {
         }
     }
 
+    /// Move the overlay in front of / behind windows, keeping the weather running.
+    fn set_behind(&mut self, behind: bool) {
+        self.behind = Some(behind);
+        let Some(r) = self.run.as_mut() else { return };
+        if r.engine.cfg.behind() == behind {
+            return;
+        }
+        r.engine.cfg.placement = if behind { "behind" } else { "front" }.into();
+        log::info!(
+            "weather {}",
+            if behind { "behind windows" } else { "in front" }
+        );
+        self.drop_layers();
+        for i in 0..self.outs.len() {
+            self.create_layer(i);
+        }
+    }
+
     fn create_layer(&mut self, i: usize) {
         if self.run.is_none() || self.outs[i].layer.is_some() {
             return;
         }
+        // behind: above the wallpaper, below every window
+        let behind = self.run.as_ref().is_some_and(|r| r.engine.cfg.behind());
         let surf = self.compositor.create_surface(&self.qh);
         let layer = self.layer_shell.create_layer_surface(
             &self.qh,
             surf,
-            Layer::Overlay,
+            if behind {
+                Layer::Bottom
+            } else {
+                Layer::Overlay
+            },
             Some("hyprseasons"),
             Some(&self.outs[i].output),
         );
@@ -277,13 +310,32 @@ impl App {
             Cmd::Reload => self.apply(true),
             Cmd::Quit => self.exit = true,
             Cmd::Status => {}
+            Cmd::Behind(v) => {
+                let now = self
+                    .run
+                    .as_ref()
+                    .map(|r| r.engine.cfg.behind())
+                    .or(self.behind)
+                    .unwrap_or(false);
+                self.set_behind(v.unwrap_or(!now));
+            }
+            Cmd::Bulldoze => {
+                if let Some(r) = self.run.as_mut() {
+                    r.engine.bulldoze(wall_clock());
+                }
+            }
         }
         match &self.run {
             Some(r) => format!(
-                "{} ({}) on {} monitor(s)",
+                "{} ({}) on {} monitor(s){}",
                 r.engine.cfg.mode,
                 r.choice.label,
-                r.engine.monitors.len()
+                r.engine.monitors.len(),
+                if r.engine.cfg.behind() {
+                    ", behind windows"
+                } else {
+                    ""
+                }
             ),
             None if self.user_off => "off (toggled)".into(),
             None => "idle".into(),
@@ -326,6 +378,7 @@ pub fn run(gate: Gate, debug: bool) -> anyhow::Result<()> {
         outs: vec![],
         gate,
         user_off: false,
+        behind: None,
         run: None,
         hypr,
         debug,

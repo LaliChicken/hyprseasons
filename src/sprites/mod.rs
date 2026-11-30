@@ -1,5 +1,6 @@
 //! Sprite painters plus the texture atlas they're packed into.
 
+pub mod dozer;
 pub mod leaves;
 pub mod painter;
 pub mod rain;

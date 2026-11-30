@@ -149,6 +149,14 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
         f.push((format!("shiba {pose}"), sp::shiba(pose, 1.0)));
     }
     out.push(("spring folk", f));
+    out.push((
+        "bulldozer",
+        vec![
+            ("dozer".into(), super::dozer::bulldozer(0)),
+            ("dozer 2".into(), super::dozer::bulldozer(1)),
+            ("puff".into(), super::dozer::puff()),
+        ],
+    ));
     out
 }
 

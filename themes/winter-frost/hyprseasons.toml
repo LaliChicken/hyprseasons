@@ -16,6 +16,7 @@ pile_color_top = "#ffffff"
 pile_color_bottom = "#d8e6f3"
 
 monitors = []            # e.g. ["DP-1"]; empty = all monitors
+placement = "front"        # "behind" draws the weather on the wallpaper only, under your windows (no lightning in rain)
 
 snowmen = true           # circle the cursor over snow to roll a snowball; stack 3 for a snowman
 living_snowmen = true    # snowmen blink, wave as your cursor passes; click one to change hat & scarf

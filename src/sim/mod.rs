@@ -3,6 +3,7 @@
 //! tested headless.
 
 pub mod core;
+pub mod dozer;
 pub mod kinds;
 pub mod leaves;
 pub mod rain;
@@ -40,6 +41,17 @@ pub enum ModeCtl {
     Rain(rain::RainCtl),
     Leaves(leaves::LeavesCtl),
     Spring(spring::SpringCtl),
+}
+
+impl ModeSim {
+    /// A window's pile was shaken off: throw the season's own material about.
+    pub fn shaken(&mut self, w: &mut World, spots: &[(f32, f32, f32)]) {
+        match self {
+            ModeSim::Leaves(s) => s.shaken(w, spots),
+            ModeSim::Spring(s) => s.shaken(w, spots),
+            ModeSim::Snow(_) | ModeSim::Rain(_) => w.shaken_debris(spots),
+        }
+    }
 }
 
 pub struct Monitor {
@@ -97,6 +109,17 @@ impl Engine {
             cursor: None,
             drag: None,
         }
+    }
+
+    /// Send bulldozers out on every visible monitor.
+    pub fn bulldoze(&mut self, now: f64) {
+        let n: usize = self
+            .monitors
+            .iter_mut()
+            .filter(|m| !m.world.hidden)
+            .map(|m| dozer::start(&mut m.world, now))
+            .sum();
+        log::info!("bulldozers out: {n}");
     }
 
     pub fn mode(&self) -> ModeKind {
@@ -246,10 +269,12 @@ impl Engine {
             m.world.hidden = fullscreen.contains(&mi);
         }
         for (mi, addr) in shakes {
-            let w = &mut self.monitors[mi].world;
+            let m = &mut self.monitors[mi];
+            let w = &mut m.world;
             if let (Some(mut p), Some(win)) = (w.piles.remove(&addr), w.win(&addr).cloned()) {
-                w.shake_pile(&mut p, win.left, win.base, 0.45);
+                let spots = w.shake_pile(&mut p, win.left, win.base, 0.45);
                 w.piles.insert(addr, p);
+                m.sim.shaken(&mut m.world, &spots);
             }
         }
         // closed windows drop their pile
@@ -267,7 +292,8 @@ impl Engine {
                 })
             {
                 let (l, t) = (geo.0 - m.gx, geo.1 - m.gy);
-                m.world.shake_pile(&mut pile, l, t, 1.0);
+                let spots = m.world.shake_pile(&mut pile, l, t, 1.0);
+                m.sim.shaken(&mut m.world, &spots);
             }
         }
     }
@@ -320,6 +346,10 @@ impl Engine {
                 ModeSim::Leaves(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Spring(s) => s.step(w, cfg, dt, tf, self.wind, now),
             }
+            let spilled = dozer::step(w, now, dt);
+            if !spilled.is_empty() {
+                m.sim.shaken(w, &spilled);
+            }
             self.events.append(&mut w.events);
         }
         match &mut self.ctl {
@@ -357,6 +387,7 @@ impl Engine {
             ModeSim::Leaves(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Spring(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
+        dozer::emit(&m.world, sprites, &mut m.frame, now);
     }
 
     /// Screen rects (local) that should catch clicks on this monitor.

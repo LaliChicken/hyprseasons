@@ -124,6 +124,21 @@ impl LeavesSim {
         }
     }
 
+    /// A window's pile was shaken off: real leaves tumble down (and land again).
+    pub fn shaken(&mut self, w: &mut World, spots: &[(f32, f32, f32)]) {
+        // keep a big pile from flooding the air: at most ~240 pieces per shake
+        let total: f32 = spots.iter().map(|s| s.2).sum();
+        let per = (total / 240.0).max(4.0);
+        for &(x, y, take) in spots {
+            let n = (take / per + w.rng.f()) as usize;
+            for _ in 0..n.min(3) {
+                let (dx, dy) = (w.rng.range(-BIN, BIN), w.rng.range(0.0, 6.0));
+                let (vx, vy) = (w.rng.normal(0.0, 40.0), w.rng.range(-60.0, 10.0));
+                self.kick(w, x + dx, y - dy, 1, vx, vy);
+            }
+        }
+    }
+
     fn wind_at(&mut self, now: f64, base: f32) -> (f32, f32) {
         let age = now - self.gust_from;
         let env = if (0.0..3.2).contains(&age) {
@@ -1264,5 +1279,27 @@ mod tests {
         s.rake(&mut w, 900.0, 280.0, 400.0);
         let after: f32 = w.piles["w"].h.iter().sum();
         assert!(after > before + 300.0);
+    }
+    #[test]
+    fn shaken_piles_throw_leaves_not_snow() {
+        let (mut w, mut s, _) = setup();
+        w.piles
+            .get_mut("w")
+            .unwrap()
+            .h
+            .iter_mut()
+            .for_each(|v| *v = 12.0);
+        s.bits.clear();
+        w.debris.clear();
+        let mut p = w.piles.remove("w").unwrap();
+        let spots = w.shake_pile(&mut p, 100.0, 300.0, 0.45);
+        let mut sim = ModeSim::Leaves(s);
+        sim.shaken(&mut w, &spots);
+        let ModeSim::Leaves(s) = sim else {
+            unreachable!()
+        };
+        assert!(p.max() < 7.0, "the pile was knocked down");
+        assert!(s.bits.len() > 50, "real leaves fly: {}", s.bits.len());
+        assert!(w.debris.is_empty(), "no snow-like clumps");
     }
 }

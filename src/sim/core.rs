@@ -329,6 +329,7 @@ pub struct World {
     pub cursor_rest: Option<(f32, f32)>,
     /// Events for the rest of the program (OpenRGB sparkles, lightning, …).
     pub events: Vec<crate::sim::Event>,
+    pub dozers: Vec<crate::sim::dozer::Dozer>,
 }
 
 impl World {
@@ -351,6 +352,7 @@ impl World {
             cursor_moving: false,
             cursor_rest: None,
             events: vec![],
+            dozers: vec![],
         }
     }
 
@@ -523,21 +525,38 @@ impl World {
     }
 
     /// Throw part of a pile into the air as debris that lands again.
-    pub fn shake_pile(&mut self, pile: &mut Pile, left: f32, base: f32, frac: f32) {
+    /// Knock `frac` of a pile off (a window was flung or closed). Returns where
+    /// the material came from, `(x, y, amount)`, for the mode to throw about.
+    pub fn shake_pile(
+        &mut self,
+        pile: &mut Pile,
+        left: f32,
+        base: f32,
+        frac: f32,
+    ) -> Vec<(f32, f32, f32)> {
+        let mut spots = vec![];
         for i in 0..pile.h.len() {
             let take = pile.h[i] * frac;
             pile.h[i] -= take;
             if take > 0.5 {
-                let n = ((take / 3.0) as usize + 1).min(4);
-                for _ in 0..n {
-                    let (dy, vx, vy, s) = (
-                        self.rng.range(0.0, 6.0),
-                        self.rng.normal(0.0, 40.0),
-                        self.rng.range(-30.0, 30.0),
-                        self.rng.range(2.4, 4.2),
-                    );
-                    self.add_debris(left + i as f32 * BIN, base - dy, vx, vy, s, -1.0);
-                }
+                spots.push((left + i as f32 * BIN, base, take));
+            }
+        }
+        spots
+    }
+
+    /// Shaken-off material as clumps that fall and land again (snow, water).
+    pub fn shaken_debris(&mut self, spots: &[(f32, f32, f32)]) {
+        for &(x, y, take) in spots {
+            let n = ((take / 3.0) as usize + 1).min(4);
+            for _ in 0..n {
+                let (dy, vx, vy, s) = (
+                    self.rng.range(0.0, 6.0),
+                    self.rng.normal(0.0, 40.0),
+                    self.rng.range(-30.0, 30.0),
+                    self.rng.range(2.4, 4.2),
+                );
+                self.add_debris(x, y - dy, vx, vy, s, -1.0);
             }
         }
     }
@@ -965,6 +984,16 @@ mod tests {
         assert!(p.h.windows(2).all(|w| (w[1] - w[0]).abs() <= REPOSE * 3.0));
         let removed = p.wipe(500.0, 0.0, &[(150.0, 500.0 - p.max())], 20.0);
         assert!(!removed.is_empty());
+    }
+
+    #[test]
+    fn shaken_snow_falls_as_clumps() {
+        let mut w = world();
+        let mut p = w.piles.remove("w1").unwrap();
+        let spots = w.shake_pile(&mut p, 100.0, 300.0, 1.0);
+        assert!(p.max() < 0.01 && !spots.is_empty());
+        w.shaken_debris(&spots);
+        assert!(!w.debris.is_empty());
     }
 
     #[test]

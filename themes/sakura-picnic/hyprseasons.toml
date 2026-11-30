@@ -26,6 +26,7 @@ kitten = true              # naps in the petals; pounces at a wiggling cursor; r
 shiba = true               # trots about, sits for a resting cursor; click it for the zoomies
 
 monitors = []              # e.g. ["DP-1"]; empty = all monitors
+placement = "front"        # "behind" draws the weather on the wallpaper only, under your windows (no lightning in rain)
 
 # Soft sakura-pink PC lighting with petals drifting down (needs OpenRGB).
 [rgb]

@@ -16,6 +16,7 @@ max_pile_ground = 20.0     # tallest pile along the bottom of the screen, px
 brush_radius = 22.0        # size of the cursor brush that wipes / rakes / splashes
 fps = 60                   # animation frame rate cap
 monitors = []              # e.g. ["DP-1"]; empty = every monitor
+placement = "front"        # "behind" draws the weather on the wallpaper only, under your windows (no lightning in rain)
 
 # ── snow ──
 snowmen = true             # circle the cursor over snow to roll a snowball; stack three for a snowman

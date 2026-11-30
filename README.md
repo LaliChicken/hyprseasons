@@ -153,6 +153,19 @@ weather, drop a `hyprseasons.toml` into its folder.
 | `hyprseasons reload` | re-read the config |
 | `hyprseasons status` | what's running |
 | `hyprseasons quit` | stop the daemon |
+| `hyprseasons behind [on\|off]` | draw the weather behind your windows (on the wallpaper only), or in front again |
+| `hyprseasons bulldoze` | send bulldozers to clear every pile: little ones along the window tops, then a big one along the bottom |
+
+Bind them in Hyprland, for example (Lua config):
+
+```lua
+hl.bind("SUPER + ALT + H", hl.dsp.exec_cmd("hyprseasons behind"))
+hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd("hyprseasons bulldoze"))
+```
+
+`placement = "behind"` in a config starts in that mode. Behind windows, falling
+weather only shows on the wallpaper and in the gaps, piles still sit on window
+tops, and the rain has no lightning.
 
 The old signals still work: `SIGUSR1` toggles, `SIGUSR2` clears and `SIGHUP`
 reloads. Snowballs and snowmen survive toggles and theme switches until you log
@@ -206,6 +219,7 @@ These are the ones you're most likely to tweak:
 | `max_pile_window` / `max_pile_ground` | per mode | pile heights (px) |
 | `fps` | `60` | frame rate cap |
 | `monitors` | `[]` | limit to these outputs |
+| `placement` | `front` | `behind` keeps the weather under your windows |
 | feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `fairy_lights`, `lanterns`, … |
 
 ## Troubleshooting

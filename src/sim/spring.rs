@@ -2,7 +2,7 @@
 //! along the window tops, paper lanterns sway, sun-showers pass now and then, and
 //! a crowd of spring folk (see `springfolk.rs`) potters about.
 
-use super::core::{Body, BodyId, CIRCLE_WINDOW, CircleDetector, Win, World};
+use super::core::{BIN, Body, BodyId, CIRCLE_WINDOW, CircleDetector, Win, World};
 use super::kinds::{Flower, Kind};
 use super::{Event, ModeSim, Monitor};
 use crate::config::Config;
@@ -138,6 +138,21 @@ impl SpringSim {
         if self.bits.len() > BITS_MAX {
             let extra = self.bits.len() - BITS_MAX;
             self.bits.drain(..extra);
+        }
+    }
+
+    /// A window's pile was shaken off: real petals tumble down (and land again).
+    pub fn shaken(&mut self, w: &mut World, spots: &[(f32, f32, f32)]) {
+        // keep a big pile from flooding the air: at most ~240 pieces per shake
+        let total: f32 = spots.iter().map(|s| s.2).sum();
+        let per = (total / 240.0).max(4.0);
+        for &(x, y, take) in spots {
+            let n = (take / per + w.rng.f()) as usize;
+            for _ in 0..n.min(3) {
+                let (dx, dy) = (w.rng.range(-BIN, BIN), w.rng.range(0.0, 6.0));
+                let (vx, vy) = (w.rng.normal(0.0, 40.0), w.rng.range(-60.0, 10.0));
+                self.kick(w, x + dx, y - dy, 1, vx, vy);
+            }
         }
     }
 
@@ -1041,5 +1056,27 @@ mod tests {
             bottom: 100.0,
         };
         assert!(lantern_string(&tiny).1.is_empty());
+    }
+    #[test]
+    fn shaken_piles_throw_petals_not_snow() {
+        let (mut w, mut s, _) = setup();
+        w.piles
+            .get_mut("w")
+            .unwrap()
+            .h
+            .iter_mut()
+            .for_each(|v| *v = 12.0);
+        s.bits.clear();
+        w.debris.clear();
+        let mut p = w.piles.remove("w").unwrap();
+        let spots = w.shake_pile(&mut p, 100.0, 300.0, 0.45);
+        let mut sim = ModeSim::Spring(s);
+        sim.shaken(&mut w, &spots);
+        let ModeSim::Spring(s) = sim else {
+            unreachable!()
+        };
+        assert!(p.max() < 7.0, "the pile was knocked down");
+        assert!(s.bits.len() > 50, "real petals fly: {}", s.bits.len());
+        assert!(w.debris.is_empty(), "no snow-like clumps");
     }
 }

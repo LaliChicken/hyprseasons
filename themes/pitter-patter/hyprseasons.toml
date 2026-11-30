@@ -25,6 +25,7 @@ lightning_interval = [20.0, 60.0]   # seconds between strikes
 lightning_flash = 0.3               # screen flash strength 0..1 (0 = just the bolt)
 
 monitors = []
+placement = "front"        # "behind" draws the weather on the wallpaper only, under your windows (no lightning in rain)
 
 # Periwinkle PC lighting with raindrops and a white-violet flash for lightning (needs OpenRGB).
 [rgb]

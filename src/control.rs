@@ -1,4 +1,4 @@
-//! `hyprseasons toggle|on|off|clear|reload|status` talk to the daemon over a
+//! `hyprseasons toggle|on|off|clear|reload|status|behind|bulldoze` talk to the daemon over a
 //! UNIX socket; the classic signals still work too.
 
 use anyhow::{Result, anyhow};
@@ -16,18 +16,26 @@ pub enum Cmd {
     Reload,
     Status,
     Quit,
+    /// Weather behind windows: toggle (None) or set.
+    Behind(Option<bool>),
+    Bulldoze,
 }
 
 impl Cmd {
     pub fn parse(s: &str) -> Option<Cmd> {
-        Some(match s.trim() {
-            "toggle" => Cmd::Toggle,
-            "on" => Cmd::On,
-            "off" => Cmd::Off,
-            "clear" => Cmd::Clear,
-            "reload" => Cmd::Reload,
-            "status" => Cmd::Status,
-            "quit" => Cmd::Quit,
+        let words: Vec<&str> = s.split_whitespace().collect();
+        Some(match words.as_slice() {
+            ["toggle"] => Cmd::Toggle,
+            ["on"] => Cmd::On,
+            ["off"] => Cmd::Off,
+            ["clear"] => Cmd::Clear,
+            ["reload"] => Cmd::Reload,
+            ["status"] => Cmd::Status,
+            ["quit"] => Cmd::Quit,
+            ["behind"] => Cmd::Behind(None),
+            ["behind", "on"] => Cmd::Behind(Some(true)),
+            ["behind", "off"] => Cmd::Behind(Some(false)),
+            ["bulldoze"] => Cmd::Bulldoze,
             _ => return None,
         })
     }
@@ -73,4 +81,20 @@ pub fn read_cmd(stream: &mut UnixStream) -> Option<Cmd> {
         .read_line(&mut line)
         .ok()?;
     Cmd::parse(&line)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commands_parse() {
+        assert_eq!(Cmd::parse("toggle\n"), Some(Cmd::Toggle));
+        assert_eq!(Cmd::parse("behind"), Some(Cmd::Behind(None)));
+        assert_eq!(Cmd::parse("behind  on"), Some(Cmd::Behind(Some(true))));
+        assert_eq!(Cmd::parse("behind off"), Some(Cmd::Behind(Some(false))));
+        assert_eq!(Cmd::parse("bulldoze"), Some(Cmd::Bulldoze));
+        assert_eq!(Cmd::parse("behind maybe"), None);
+        assert_eq!(Cmd::parse("nope"), None);
+    }
 }

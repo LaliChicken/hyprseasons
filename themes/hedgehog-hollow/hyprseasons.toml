@@ -24,6 +24,7 @@ squirrel_interval = [120.0, 240.0]
 acorn_interval = [30.0, 60.0]
 
 monitors = []
+placement = "front"        # "behind" draws the weather on the wallpaper only, under your windows (no lightning in rain)
 
 # Warm amber PC lighting with leaves drifting down (needs OpenRGB).
 [rgb]
