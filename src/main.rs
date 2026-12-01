@@ -47,10 +47,9 @@ COMMANDS:
     bulldoze    send bulldozers to clear the piles on window tops and the ground
     make-theme <RECIPE_DIR> [--force]
                 build a HyDE theme from a recipe in themes/ (needs HyDE)
-    spicetify [RECIPE_DIR...]
-                theme Spotify too: install the Hyprseasons Spicetify theme and
-                write each installed season theme's colours (needs HyDE and
-                spicetify-cli), e.g. `hyprseasons spicetify themes/*`
+    spicetify   theme Spotify too: install the Hyprseasons Spicetify theme and
+                give each installed season theme its colours (needs HyDE and
+                spicetify-cli). Restarts Spotify if it's open.
 
 OPTIONS:
     -c, --config <FILE>   always use this config (ignores HyDE themes)

@@ -180,7 +180,7 @@ player bar and softer, glowier buttons. With HyDE's Spotify support set up
 (spicetify-cli and its "Sleek" theme), run once:
 
 ```sh
-hyprseasons spicetify themes/*
+hyprseasons spicetify
 ```
 
 This adds a "Hyprseasons" Spicetify theme (Sleek's CSS plus

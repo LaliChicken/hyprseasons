@@ -36,7 +36,7 @@ wallpapers = [
   "Obsidian-Purple/forest.jpg",
 ]
 
-# Spotify colours (via Spicetify; set up with `hyprseasons spicetify themes/*`).
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify`).
 # `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
 [spicetify]
 text               = "#e0def4"

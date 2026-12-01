@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Spotify follows the seasons: `hyprseasons spicetify themes/*` installs a
+- Spotify follows the seasons: `hyprseasons spicetify` installs a
   "Hyprseasons" Spicetify theme that HyDE recolours on each theme switch.
   Each recipe has a `[spicetify]` palette, and season themes get a little
   garland and glowier buttons. Other themes keep their wallbash colours.

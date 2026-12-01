@@ -119,6 +119,11 @@ if ! pgrep -x spotify >/dev/null; then
 fi
 "#;
 
+fn which(cmd: &str) -> bool {
+    std::env::var_os("PATH")
+        .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(cmd).is_file()))
+}
+
 fn run(args: &[&str]) -> Result<String> {
     let out = std::process::Command::new("spicetify")
         .args(args)
@@ -141,13 +146,25 @@ struct RecipePalette {
     spicetify: Option<BTreeMap<String, String>>,
 }
 
+/// The shipped recipes, built in so `hyprseasons spicetify` works from anywhere.
+const SHIPPED: [&str; 5] = [
+    include_str!("../themes/winter-frost/recipe.toml"),
+    include_str!("../themes/pitter-patter/recipe.toml"),
+    include_str!("../themes/hedgehog-hollow/recipe.toml"),
+    include_str!("../themes/sakura-picnic/recipe.toml"),
+    include_str!("../themes/moonlit-meadow/recipe.toml"),
+];
+
 /// Write a recipe's palette into its installed theme. Returns false when the
 /// recipe has no `[spicetify]` table.
 pub fn write_theme_palette(recipe_dir: &Path, theme_dir: &Path) -> Result<bool> {
-    let r: RecipePalette = toml::from_str(
-        &std::fs::read_to_string(recipe_dir.join("recipe.toml")).context("reading recipe.toml")?,
-    )
-    .context("parsing recipe.toml")?;
+    let text =
+        std::fs::read_to_string(recipe_dir.join("recipe.toml")).context("reading recipe.toml")?;
+    write_palette_from(&text, theme_dir)
+}
+
+fn write_palette_from(recipe: &str, theme_dir: &Path) -> Result<bool> {
+    let r: RecipePalette = toml::from_str(recipe).context("parsing recipe.toml")?;
     let Some(p) = r.spicetify else {
         return Ok(false);
     };
@@ -179,19 +196,27 @@ pub fn setup(recipes: &[PathBuf], hyde_config: &Path, active_theme: Option<Strin
     std::fs::write(&script, SCRIPT)?;
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))?;
-    // palettes for the season themes that are installed
+    // palettes for the season themes that are installed (the built-in
+    // recipes unless recipe folders were given)
     let themes = hyde_config.join("themes");
+    let mut texts = vec![];
     for dir in recipes {
-        let r: RecipePalette = toml::from_str(
-            &std::fs::read_to_string(dir.join("recipe.toml"))
+        texts.push(
+            std::fs::read_to_string(dir.join("recipe.toml"))
                 .with_context(|| format!("reading {}/recipe.toml", dir.display()))?,
-        )?;
+        );
+    }
+    if texts.is_empty() {
+        texts = SHIPPED.iter().map(|t| t.to_string()).collect();
+    }
+    for text in &texts {
+        let r: RecipePalette = toml::from_str(text)?;
         let td = themes.join(&r.name);
         if !td.is_dir() {
             println!("{}: not installed, skipped", r.name);
             continue;
         }
-        if write_theme_palette(dir, &td)? {
+        if write_palette_from(text, &td)? {
             println!("{}: palette written", r.name);
         } else {
             println!("{}: recipe has no [spicetify] palette", r.name);
@@ -216,10 +241,38 @@ pub fn setup(recipes: &[PathBuf], hyde_config: &Path, active_theme: Option<Strin
     }
     run(&["config", "current_theme", THEME])?;
     run(&["config", "color_scheme", "Wallbash"])?;
-    run(&["-q", "refresh", "-s"])?;
+    // apply (not just refresh) injects the new theme. It also restarts an open
+    // Spotify, which doesn't always come back (spotify-launcher installs), so
+    // reopen it ourselves if needed.
+    let running = || {
+        std::process::Command::new("pgrep")
+            .args(["-x", "spotify"])
+            .output()
+            .is_ok_and(|o| o.status.success())
+    };
+    let was_running = running();
+    run(&["-q", "apply"])?;
+    if was_running {
+        let back = (0..12).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            running()
+        });
+        if !back {
+            let launcher = ["spotify-launcher", "spotify"]
+                .into_iter()
+                .find(|c| which(c));
+            if let Some(cmd) = launcher {
+                println!("reopening Spotify ({cmd})");
+                let _ = std::process::Command::new("setsid")
+                    .args(["-f", cmd])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+            }
+        }
+    }
     println!(
-        "Spotify now uses the '{THEME}' Spicetify theme; HyDE recolours it on every theme switch.\n\
-         Restart Spotify (or switch theme while it's open) to see it."
+        "Spotify now uses the '{THEME}' Spicetify theme; HyDE recolours it on every theme switch."
     );
     Ok(())
 }
@@ -272,6 +325,10 @@ mod tests {
 
     #[test]
     fn shipped_recipes_have_valid_palettes() {
+        for t in SHIPPED {
+            let r: RecipePalette = toml::from_str(t).unwrap();
+            theme_file(&r.spicetify.unwrap()).unwrap();
+        }
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
         let mut n = 0;
         for e in std::fs::read_dir(root).unwrap().flatten() {
