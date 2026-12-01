@@ -9,6 +9,12 @@ use tiny_skia::{
 
 pub type Rgba = (f32, f32, f32, f32);
 
+/// Every cartoon eye is drawn this much bigger than its painter asks for.
+pub const EYE_K: f32 = 1.3;
+
+/// Width of the cartoon line art round critters and props, in px.
+pub const INK: f32 = 1.3;
+
 pub fn rgb(r: f32, g: f32, b: f32) -> Rgba {
     (r, g, b, 1.0)
 }
@@ -36,24 +42,36 @@ pub enum Src {
     Shader(Shader<'static>),
 }
 
+thread_local! {
+    /// Supersampling for `sprite-sheet --scale`, so artists can see sprites up close.
+    static PREVIEW: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
+
+/// Paint every new sprite `k` times bigger (sprite-sheet previews only).
+pub fn set_preview_scale(k: f32) {
+    PREVIEW.with(|c| c.set(k.max(1.0)));
+}
+
+fn preview() -> f32 {
+    PREVIEW.with(|c| c.get())
+}
+
 impl Painter {
     pub fn new(w: u32, h: u32) -> Painter {
+        let k = preview();
         Painter {
-            pm: Pixmap::new(w.max(1), h.max(1)).expect("pixmap"),
-            t: Transform::identity(),
+            pm: Pixmap::new(
+                ((w.max(1) as f32) * k).round() as u32,
+                ((h.max(1) as f32) * k).round() as u32,
+            )
+            .expect("pixmap"),
+            t: Transform::from_scale(k, k),
             stack: vec![],
             pb: PathBuilder::new(),
             cur: None,
         }
     }
 
-    pub fn w(&self) -> f32 {
-        self.pm.width() as f32
-    }
-
-    pub fn h(&self) -> f32 {
-        self.pm.height() as f32
-    }
 
     // ── transforms ──
     pub fn save(&mut self) {
@@ -223,7 +241,7 @@ impl Painter {
         }
     }
     pub fn paint_all(&mut self, src: Src) {
-        let (w, h) = (self.w(), self.h());
+        let (w, h) = (self.pm.width() as f32, self.pm.height() as f32);
         let saved = self.t;
         self.t = Transform::identity();
         self.rect(0.0, 0.0, w, h);
@@ -394,8 +412,8 @@ impl Painter {
         self.restore();
     }
 
-    /// Fill a shape with a base colour, shade it away from a top-left light,
-    /// add a soft highlight and a soft outline. `shape` traces the path.
+    /// Fill a shape with a flat base colour, a hard cel-shadow away from a
+    /// top-left light, a glossy shine and a bold outline. `shape` traces the path.
     pub fn shaded(
         &mut self,
         shape: &dyn Fn(&mut Painter),
@@ -408,45 +426,121 @@ impl Painter {
         let (w, h) = (x1 - x0, y1 - y0);
         shape(self);
         self.fill(base);
+        // cel shadow: a crisp-edged crescent instead of a soft gradient
+        let sh = (shadow.0, shadow.1, shadow.2, (shadow.3 * 0.9).min(1.0));
         shape(self);
         self.fill_shader(radial(
-            x0 + w * 0.32,
-            y0 + h * 0.28,
+            x0 + w * 0.36,
+            y0 + h * 0.3,
             0.0,
-            x0 + w * 0.42,
-            y0 + h * 0.4,
-            w.max(h) * 0.85,
+            x0 + w * 0.4,
+            y0 + h * 0.36,
+            w.max(h) * 0.82,
             &[
-                (0.0, (shadow.0, shadow.1, shadow.2, 0.0)),
-                (0.55, (shadow.0, shadow.1, shadow.2, 0.0)),
-                (1.0, shadow),
+                (0.0, (sh.0, sh.1, sh.2, 0.0)),
+                (0.66, (sh.0, sh.1, sh.2, 0.0)),
+                (0.69, (sh.0, sh.1, sh.2, sh.3 * 0.75)),
+                (1.0, sh),
             ],
         ));
+        // shine
+        if w > 7.0 && h > 7.0 {
+            self.soft(
+                x0 + w * 0.32,
+                y0 + h * 0.26,
+                w * 0.17,
+                h * 0.11,
+                (1.0, 1.0, 1.0, 0.42),
+            );
+        }
         if let Some((oc, ow)) = outline {
             shape(self);
-            self.stroke(oc, ow, true);
+            self.stroke(oc, (ow * 1.6).max(1.1), true);
         }
     }
 
-    /// A glossy cartoon eye: dark oval with two catch-lights.
+    /// Bold cartoon line art: darken a rim `width` px wide just inside the
+    /// sprite's silhouette, in a deep shade of each pixel's own colour. Never
+    /// grows the sprite, so anchors and sizes stay put. Call it before adding
+    /// soft glows, which shouldn't get a rim.
+    pub fn ink(&mut self, width: f32) {
+        let width = width * preview();
+        let (w, h) = (self.pm.width() as i32, self.pm.height() as i32);
+        let alpha: Vec<f32> = self
+            .pm
+            .data()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|px| px[3] as f32 / 255.0)
+            .collect();
+        let out = |x: i32, y: i32| {
+            x < 0 || y < 0 || x >= w || y >= h || alpha[(y * w + x) as usize] < 0.5
+        };
+        let r = width.ceil() as i32 + 1;
+        let data = self.pm.data_mut();
+        for y in 0..h {
+            for x in 0..w {
+                let i = (y * w + x) as usize;
+                let a = alpha[i];
+                if a < 0.02 {
+                    continue;
+                }
+                let mut d = if a < 0.5 { 0.0f32 } else { f32::MAX };
+                if d > 0.0 {
+                    for dy in -r..=r {
+                        for dx in -r..=r {
+                            if out(x + dx, y + dy) {
+                                d = d.min(((dx * dx + dy * dy) as f32).sqrt());
+                            }
+                        }
+                    }
+                }
+                let k = (width + 0.5 - d).clamp(0.0, 1.0);
+                if k <= 0.0 {
+                    continue;
+                }
+                let px = &mut data[i * 4..i * 4 + 4];
+                let c = [
+                    px[0] as f32 / 255.0 / a,
+                    px[1] as f32 / 255.0 / a,
+                    px[2] as f32 / 255.0 / a,
+                ];
+                let ink = [0.1 + c[0] * 0.22, 0.06 + c[1] * 0.2, 0.13 + c[2] * 0.24];
+                for ch in 0..3 {
+                    let v = c[ch] + (ink[ch] - c[ch]) * k;
+                    px[ch] = (v.clamp(0.0, 1.0) * a * 255.0).round() as u8;
+                }
+            }
+        }
+    }
+
+    /// A big sparkly cartoon eye: dark oval, warm glint at the bottom and
+    /// two bright catch-lights.
     pub fn eye(&mut self, cx: f32, cy: f32, r: f32) {
-        self.ellipse(cx, cy, r * 0.86, r);
+        let r = r * EYE_K;
+        self.ellipse(cx, cy, r * 0.84, r);
         self.fill_shader(radial(
             cx,
-            cy - r * 0.3,
+            cy + r * 0.45,
             0.0,
             cx,
             cy,
             r,
             &[
-                (0.0, (0.22, 0.17, 0.2, 1.0)),
-                (1.0, (0.06, 0.05, 0.07, 1.0)),
+                (0.0, (0.42, 0.28, 0.36, 1.0)),
+                (0.55, (0.13, 0.09, 0.14, 1.0)),
+                (1.0, (0.05, 0.04, 0.07, 1.0)),
             ],
         ));
-        self.circle(cx + r * 0.3, cy - r * 0.38, r * 0.36);
-        self.fill((1.0, 1.0, 1.0, 0.95));
-        self.circle(cx - r * 0.3, cy + r * 0.35, r * 0.16);
-        self.fill((1.0, 1.0, 1.0, 0.7));
+        self.circle(cx + r * 0.26, cy - r * 0.34, r * 0.4);
+        self.fill((1.0, 1.0, 1.0, 1.0));
+        self.circle(cx - r * 0.3, cy + r * 0.38, r * 0.17);
+        self.fill((1.0, 1.0, 1.0, 0.85));
+        if r > 2.4 {
+            self.circle(cx + r * 0.42, cy + r * 0.12, r * 0.09);
+            self.fill((1.0, 1.0, 1.0, 0.8));
+        }
     }
 
     /// A closed, happy eye (^ shape).
@@ -459,9 +553,53 @@ impl Painter {
         self.stroke(c, (r * 0.45).max(1.0), true);
     }
 
+    /// A stubby cartoon leg: a fat capsule from `top` down to `bottom` at `x`,
+    /// with an optional paw (sock) colour on the end.
+    pub fn stub(&mut self, x: f32, top: f32, bottom: f32, w: f32, c: Rgba, paw: Option<Rgba>) {
+        let r = w / 2.0;
+        self.new_sub();
+        self.move_to(x - r, top);
+        self.line_to(x + r, top);
+        self.line_to(x + r, bottom - r);
+        self.arc(x, bottom - r, r, 0.0, PI);
+        self.close();
+        self.fill(c);
+        if let Some(pc) = paw {
+            self.ellipse(x, bottom - r * 0.75, r * 1.02, r * 0.78);
+            self.fill(pc);
+        }
+    }
+
+    /// A little ":3" mouth: two bumps hanging under (cx, cy).
+    pub fn cat_mouth(&mut self, cx: f32, cy: f32, s: f32, c: Rgba) {
+        self.spline(&[
+            (cx - s * 1.1, cy + s * 0.25),
+            (cx - s * 0.55, cy + s * 0.75),
+            (cx, cy + s * 0.15),
+        ]);
+        self.spline(&[
+            (cx, cy + s * 0.15),
+            (cx + s * 0.55, cy + s * 0.75),
+            (cx + s * 1.1, cy + s * 0.25),
+        ]);
+        self.stroke(c, (s * 0.4).max(0.7), true);
+    }
+
+    /// An open, happy mouth (a little "D" with a tongue).
+    pub fn open_mouth(&mut self, cx: f32, cy: f32, s: f32) {
+        self.new_sub();
+        self.move_to(cx - s, cy);
+        self.line_to(cx + s, cy);
+        self.arc(cx, cy, s, 0.0, PI);
+        self.close();
+        self.fill((0.42, 0.14, 0.2, 1.0));
+        self.ellipse(cx, cy + s * 0.62, s * 0.6, s * 0.32);
+        self.fill((1.0, 0.5, 0.58, 1.0));
+    }
+
     /// Soft pink cheek.
     pub fn blush(&mut self, cx: f32, cy: f32, r: f32) {
-        self.soft(cx, cy, r, r * 0.62, (1.0, 0.45, 0.55, 0.55));
+        self.soft(cx, cy, r * 1.2, r * 0.75, (1.0, 0.42, 0.55, 0.75));
     }
 }
 

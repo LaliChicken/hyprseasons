@@ -389,7 +389,11 @@ impl NightSim {
                     };
                     let carry = matches!(r.state, CoonState::Sneak | CoonState::Freeze);
                     let lantern = sp_.get("coon-lantern", nt::coon_lantern);
-                    let (lx, ly) = (b.x + fc * 20.0, b.y - 22.0);
+                    // hangs from the paw: the grip sits 1.5 px below the sprite's bottom line
+                    let (lx, ly) = (
+                        b.x + fc * nt::COON_GRIP.0,
+                        b.y + 1.5 + nt::COON_GRIP.1 - 2.0,
+                    );
                     if carry && fc < 0.0 {
                         let sw = (t * 3.0).sin() * 0.15;
                         f.front.push(Inst::pivot(

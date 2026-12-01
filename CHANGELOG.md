@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Cartoonier art everywhere: critters and props get bold line art (an inked
+  rim inside each silhouette), flat cel shading with a shine, bigger sparkly
+  eyes and stronger blush. The fox, raccoon, kitten, shiba, hedgehog,
+  squirrel, bunny, robin, ducks, crickets and moths were redrawn with chibi
+  proportions: big round heads, chubby bodies and stubby legs.
+- `sprite-sheet` honours `HYPRSEASONS_SHEET_SCALE` (paint sprites bigger)
+  and `HYPRSEASONS_SHEET_ROWS` (only some rows) for close-up previews.
 - New season: **summer night** (`mode = "night"`, theme recipe **Moonlit
   Meadow**). Fireflies blink and drift (with the odd synchronised wave), gather
   round a resting cursor, and can be caught in a jar with a drawn circle.

@@ -225,7 +225,19 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
 }
 
 pub fn render(path: &std::path::Path) -> anyhow::Result<()> {
-    let rows = rows();
+    // HYPRSEASONS_SHEET_SCALE=3 paints sprites bigger; HYPRSEASONS_SHEET_ROWS=night,spring keeps
+    // only rows whose title contains one of the words.
+    let k: f32 = std::env::var("HYPRSEASONS_SHEET_SCALE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1.0);
+    super::painter::set_preview_scale(k);
+    let mut rows = rows();
+    super::painter::set_preview_scale(1.0);
+    if let Ok(f) = std::env::var("HYPRSEASONS_SHEET_ROWS") {
+        let words: Vec<&str> = f.split(',').collect();
+        rows.retain(|(t, _)| words.iter().any(|w| t.contains(w)));
+    }
     let pad = 14.0f32;
     let label_h = 16.0f32;
     let mut width = 0.0f32;
@@ -235,8 +247,8 @@ pub fn render(path: &std::path::Path) -> anyhow::Result<()> {
         let mut x = pad;
         let mut row_h = 0.0f32;
         for (_, p) in items {
-            row_h = row_h.max(p.h());
-            x += p.w().max(40.0) + pad;
+            row_h = row_h.max(p.pm.height() as f32);
+            x += (p.pm.width() as f32).max(40.0) + pad;
         }
         width = width.max(x);
         layout.push((height, row_h));
@@ -264,7 +276,7 @@ pub fn render(path: &std::path::Path) -> anyhow::Result<()> {
         );
         let mut x = pad;
         for (label, p) in items {
-            let y = top + 18.0 + (row_h - p.h());
+            let y = top + 18.0 + (row_h - p.pm.height() as f32);
             pm.draw_pixmap(
                 x as i32,
                 y as i32,
@@ -282,7 +294,7 @@ pub fn render(path: &std::path::Path) -> anyhow::Result<()> {
                 Transform::identity(),
                 None,
             );
-            x += p.w().max(40.0) + pad;
+            x += (p.pm.width() as f32).max(40.0) + pad;
         }
     }
     pm.save_png(path)?;

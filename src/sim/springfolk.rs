@@ -24,15 +24,15 @@ const MAMA_EXT: [f32; 4] = [-20.0, -32.5, 40.0, 34.0];
 const BABY_EXT: [f32; 4] = [-11.0, -18.5, 22.0, 20.0];
 const KIT_EXT: [f32; 4] = [
     -18.0 * sp::KITTY_S,
-    -26.5 * sp::KITTY_S,
+    -(sp::KIT_H - 1.5) * sp::KITTY_S,
     36.0 * sp::KITTY_S,
-    28.0 * sp::KITTY_S,
+    sp::KIT_H * sp::KITTY_S,
 ];
 const SHIBA_EXT: [f32; 4] = [
-    -24.0 * sp::SHIBA_S,
-    -34.5 * sp::SHIBA_S,
-    48.0 * sp::SHIBA_S,
-    36.0 * sp::SHIBA_S,
+    -sp::SHIBA_W / 2.0 * sp::SHIBA_S,
+    -(sp::SHIBA_H - 1.5) * sp::SHIBA_S,
+    sp::SHIBA_W * sp::SHIBA_S,
+    sp::SHIBA_H * sp::SHIBA_S,
 ];
 
 /// Trail index for the duckling in a given slot.

@@ -1,5 +1,6 @@
 //! Rainy-day sprites: puffy clouds, a chubby frog, a glossy rubber duck.
 
+use super::painter::INK;
 use super::painter::{Painter, Pt, Rgba, bbox, linear, lumpy, radial, rgb};
 use crate::util::Rng;
 use std::f32::consts::PI;
@@ -164,6 +165,7 @@ pub fn cloud(cw: f32, ch: f32, seed: u64, state: &str) -> Painter {
     for s in [-1.0f32, 1.0] {
         p.blush(fx + s * e * 2.6, fy + e * 0.6, e * 0.75);
     }
+    p.ink(INK);
     p
 }
 
@@ -179,14 +181,14 @@ pub fn frog(state: &str, facing: f32) -> Painter {
     let line = Some(((0.2, 0.42, 0.22, 0.9), 0.9));
     let base = h - 2.0;
     if state == "jump" {
-        for (y, len) in [(base - 6.0, 10.0f32), (base - 4.0, 9.0)] {
+        for (y, len) in [(base - 6.0, 6.5f32), (base - 3.5, 5.5)] {
             p.taper(
-                &[(11.0, y), (6.0, y + 2.0), (11.0 - len, y + 3.0)],
-                3.2,
-                1.6,
+                &[(11.0, y), (7.0, y + 1.5), (11.0 - len, y + 2.5)],
+                4.2,
+                3.0,
                 (0.4, 0.68, 0.38, 1.0),
             );
-            p.blob(&lumpy(11.0 - len - 1.0, y + 3.2, 2.2, 1.3, 6, 0.1, 3));
+            p.blob(&lumpy(11.0 - len - 0.5, y + 2.8, 2.6, 1.6, 6, 0.1, 3));
             p.fill((0.4, 0.68, 0.38, 1.0));
         }
     } else {
@@ -251,6 +253,7 @@ pub fn frog(state: &str, facing: f32) -> Painter {
         p.blob(&lumpy(x, base - 0.8, 2.2, 1.2, 7, 0.12, x as u64));
         p.fill((0.42, 0.7, 0.38, 1.0));
     }
+    p.ink(INK);
     p
 }
 
@@ -325,6 +328,7 @@ pub fn duck(facing: f32) -> Painter {
     // shiny rubber highlights
     p.soft(24.0, base - 23.5, 2.6, 1.6, (1.0, 1.0, 1.0, 0.8));
     p.soft(14.0, base - 11.5, 4.5, 1.6, (1.0, 1.0, 0.95, 0.6));
+    p.ink(INK);
     p
 }
 
@@ -416,5 +420,6 @@ pub fn umbrella() -> Painter {
     );
     p.circle(cx, cy - r * 0.62 - 2.0, 2.4);
     p.fill(handle);
+    p.ink(INK);
     p
 }

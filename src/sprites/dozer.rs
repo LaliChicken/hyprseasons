@@ -1,5 +1,6 @@
 //! A cheerful little bulldozer (facing right) and its exhaust puff.
 
+use super::painter::INK;
 use super::painter::{Painter, Pt, Rgba, bbox, darker, lumpy};
 
 pub const DOZER_W: f32 = 90.0;
@@ -137,6 +138,7 @@ pub fn bulldozer(frame: usize) -> Painter {
         p.circle(x, 54.3, r * 0.4);
         p.fill((0.32, 0.32, 0.37, 1.0));
     }
+    p.ink(INK);
     p
 }
 

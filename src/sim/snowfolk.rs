@@ -4,7 +4,7 @@ use super::core::{
     Body, BodyId, MarkKind, Support, World, ballistic, move_along, pile_height, surface_of,
 };
 use super::kinds::{Bunny, Icicle, Kind, PengState, Penguin};
-use crate::sprites::snow::{S_BUNNY, S_PENG};
+use crate::sprites::snow::{BUNNY_H, S_BUNNY, S_PENG};
 
 pub fn new_penguin(w: &mut World, now: f64) -> BodyId {
     let x = w.rng.range(80.0, (w.w - 80.0).max(81.0));
@@ -49,9 +49,9 @@ pub fn new_bunny(w: &mut World, now: f64) -> BodyId {
     w.bodies[i].support = Some(Support::Ground);
     w.bodies[i].extent = Some([
         -16.0 * S_BUNNY,
-        -35.0 * S_BUNNY,
+        -(BUNNY_H - 1.0) * S_BUNNY,
         32.0 * S_BUNNY,
-        36.0 * S_BUNNY,
+        BUNNY_H * S_BUNNY,
     ]);
     id
 }

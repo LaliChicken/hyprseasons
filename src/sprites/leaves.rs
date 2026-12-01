@@ -1,6 +1,7 @@
 //! Autumn sprites: real leaf silhouettes with veins, a spiky-soft hedgehog, a
 //! bushy squirrel, acorns and mushrooms.
 
+use super::painter::INK;
 use super::painter::{Painter, Pt, Rgba, Src, bbox, darker, linear, lumpy, rgb};
 use crate::util::Rng;
 use std::f32::consts::PI;
@@ -209,6 +210,7 @@ pub fn leaf(shape: usize, c: (f32, f32, f32)) -> Painter {
     let mut p = Painter::new(32, 32);
     p.translate(16.0, 15.0);
     draw_leaf(&mut p, shape, c, 32.0 * 0.8);
+    p.ink(INK * 0.7);
     p
 }
 
@@ -308,6 +310,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         p.eye_closed(cx + r * 0.28, cy + r * 0.32, 1.2, ink);
         p.circle(cx + r * 0.72, cy + r * 0.52, 1.3);
         p.fill(ink);
+        p.ink(INK);
         return p;
     }
     if pose == "burrow" {
@@ -331,20 +334,27 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         p.circle(41.0, base - 2.2, 1.7);
         p.fill(ink);
         p.blush(36.0, base - 1.5, 1.6);
+        p.ink(INK);
         return p;
     }
-    // little feet
-    let feet = match pose {
-        "walk1" => (14.0, 28.0),
-        "walk2" => (17.0, 25.0),
-        _ => (15.0, 27.0),
+    // stubby feet
+    let step = match pose {
+        "walk1" => 1.5,
+        "walk2" => -1.5,
+        _ => 0.0,
     };
-    for fx in [feet.0, feet.1] {
-        p.blob(&lumpy(fx, base, 3.2, 1.7, 8, 0.05, fx as u64));
-        p.fill((0.4, 0.26, 0.18, 1.0));
+    for fx in [13.0 + step, 18.0 - step, 28.0 - step, 33.0 + step] {
+        p.stub(
+            fx,
+            base - 5.0,
+            base + 0.5,
+            4.0,
+            (0.45, 0.3, 0.22, 1.0),
+            None,
+        );
     }
-    // soft cream belly
-    let belly = lumpy(23.0, base - 8.0, 13.5, 8.5, 14, 0.02, 4);
+    // round cream tummy
+    let belly = lumpy(23.0, base - 8.0, 13.0, 7.5, 14, 0.02, 4);
     let bb = bbox(&belly);
     p.shaded(
         &|p: &mut Painter| p.blob(&belly),
@@ -353,63 +363,71 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         Some(((0.6, 0.45, 0.3, 0.8), 0.8)),
         bb,
     );
+    // a tall round dome of spines
     spine_coat(
         &mut p,
         19.0,
-        base - 6.0,
+        base - 8.0,
         15.0,
-        14.0,
-        -PI * 1.02,
-        -PI * 0.08,
+        14.5,
+        -PI * 1.04,
+        -PI * 0.12,
         9,
     );
-    // face
+    // big round face with a little button snout
     let up = pose == "lookup";
-    let sy = base - if up { 14.0 } else { 9.0 };
-    let snout: Vec<Pt> = vec![
-        (29.0, base - 15.0),
-        (36.0, sy - 3.5),
-        (43.0, sy - 1.0),
-        (45.0, sy + 1.0),
-        (42.0, sy + 3.5),
-        (35.0, base - 4.0),
-        (29.0, base - 5.5),
-    ];
+    let (hx, hy) = (33.0, base - if up { 15.0 } else { 12.0 });
+    let ear = lumpy(hx - 3.0, hy - 7.5, 3.0, 2.8, 8, 0.03, 1);
+    let eb = bbox(&ear);
+    p.shaded(
+        &|p: &mut Painter| p.blob(&ear),
+        (0.88, 0.7, 0.55, 1.0),
+        CREAM_SHADOW,
+        Some(((0.55, 0.4, 0.28, 0.8), 0.6)),
+        eb,
+    );
+    p.circle(hx - 3.0, hy - 7.3, 1.3);
+    p.fill((1.0, 0.68, 0.7, 1.0));
+    let face = lumpy(hx, hy, 8.5, 8.0, 14, 0.02, 6);
+    let fb = bbox(&face);
+    p.shaded(
+        &|p: &mut Painter| p.blob(&face),
+        CREAM,
+        CREAM_SHADOW,
+        Some(((0.6, 0.45, 0.3, 0.8), 0.8)),
+        fb,
+    );
+    let sniff = if pose == "sniff" { 1.0 } else { 0.0 };
+    let snout = lumpy(hx + 7.5 + sniff, hy + 1.2, 4.0, 3.2, 10, 0.02, 7);
     let sb = bbox(&snout);
     p.shaded(
         &|p: &mut Painter| p.blob(&snout),
         CREAM,
         CREAM_SHADOW,
-        Some(((0.6, 0.45, 0.3, 0.8), 0.8)),
+        None,
         sb,
     );
-    // ear
-    let ear = lumpy(30.5, base - 16.5, 2.6, 2.4, 8, 0.03, 1);
-    let eb = bbox(&ear);
-    p.shaded(
-        &|p: &mut Painter| p.blob(&ear),
-        (0.85, 0.68, 0.52, 1.0),
-        CREAM_SHADOW,
-        Some(((0.55, 0.4, 0.28, 0.8), 0.6)),
-        eb,
-    );
-    p.soft(30.6, base - 16.3, 1.2, 1.1, (1.0, 0.6, 0.6, 0.7));
     // shiny button nose
-    let nx = if pose == "sniff" { 45.4 } else { 44.4 };
-    p.ellipse(nx, sy + 0.4, 2.2, 1.9);
+    let nx = hx + 11.0 + sniff;
+    p.ellipse(nx, hy + 0.6, 2.0, 1.8);
     p.fill(ink);
-    p.circle(nx - 0.6, sy - 0.3, 0.6);
+    p.circle(nx - 0.6, hy - 0.1, 0.6);
     p.fill((1.0, 1.0, 1.0, 0.8));
-    let ey = base - if up { 15.5 } else { 12.5 };
     if pose == "achoo" {
-        p.spline(&[(33.4, ey - 1.6), (35.6, ey), (33.4, ey + 1.6)]);
+        p.spline(&[(hx + 0.6, hy - 3.6), (hx + 3.0, hy - 1.8), (hx + 0.6, hy)]);
         p.stroke(ink, 1.1, true);
+        p.open_mouth(hx + 6.5, hy + 4.0, 1.5);
     } else {
-        p.eye(35.2, ey, 1.9);
+        p.eye(hx + 2.4, hy - 1.8, 2.1);
+        p.spline(&[
+            (hx + 5.0, hy + 4.2),
+            (hx + 6.5, hy + 5.2),
+            (hx + 8.0, hy + 4.4),
+        ]);
+        p.stroke((0.4, 0.25, 0.18, 0.9), 0.8, true);
     }
-    p.blush(36.5, base - 8.0, 2.2);
-    p.spline(&[(38.0, sy + 3.2), (39.5, sy + 4.0), (41.0, sy + 3.4)]);
-    p.stroke((0.4, 0.25, 0.18, 0.8), 0.6, true);
+    p.blush(hx - 1.0, hy + 3.4, 2.1);
+    p.ink(INK);
     p
 }
 
@@ -515,11 +533,13 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
         ],
     };
     for (a, b) in legs {
-        p.taper(&[a, b], 3.0, 2.2, darker(fur, 0.75));
+        p.taper(&[a, b], 4.2, 3.6, darker(fur, 0.8));
+        p.circle(b.0, b.1 - 1.2, 2.1);
+        p.fill(darker(fur, 0.7));
     }
-    // body
-    let stretch = if pose == "run1" { 1.55 } else { 1.25 };
-    let body = lumpy(24.0, base - 8.0, 7.5 * stretch, 7.2, 12, 0.02, 3);
+    // a round little body
+    let stretch = if pose == "run1" { 1.4 } else { 1.15 };
+    let body = lumpy(24.0, base - 8.0, 7.5 * stretch, 7.5, 12, 0.02, 3);
     let bb = bbox(&body);
     p.shaded(
         &|p: &mut Painter| p.blob(&body),
@@ -528,25 +548,27 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
         fur_line,
         bb,
     );
-    p.blob(&lumpy(27.5, base - 6.0, 4.8, 3.4, 10, 0.03, 4));
+    p.blob(&lumpy(27.5, base - 6.0, 5.0, 3.8, 10, 0.03, 4));
     p.fill(belly);
-    // head with a tufted ear
-    let hy = base - if pose == "alert" { 19.0 } else { 15.0 };
+    // big round head with a tufted ear
+    let hy = base - if pose == "alert" { 20.0 } else { 17.0 };
     let ear: Vec<Pt> = vec![
-        (30.5, hy - 3.0),
-        (31.0, hy - 9.5),
-        (32.0, hy - 11.0),
-        (34.5, hy - 5.0),
+        (28.0, hy - 4.0),
+        (29.0, hy - 10.5),
+        (30.5, hy - 12.0),
+        (33.5, hy - 6.0),
     ];
     p.blob(&ear);
     p.fill(darker(fur, 0.85));
+    p.blob(&[(29.6, hy - 6.0), (30.2, hy - 9.8), (32.0, hy - 6.5)]);
+    p.fill((1.0, 0.72, 0.7, 1.0));
     p.taper(
-        &[(31.6, hy - 10.0), (31.0, hy - 12.5)],
-        1.6,
+        &[(30.3, hy - 11.0), (29.5, hy - 13.5)],
+        1.8,
         0.4,
         darker(fur, 0.6),
     );
-    let head = lumpy(34.0, hy, 6.4, 5.8, 12, 0.02, 5);
+    let head = lumpy(33.5, hy, 8.6, 7.8, 14, 0.02, 5);
     let hb = bbox(&head);
     p.shaded(
         &|p: &mut Painter| p.blob(&head),
@@ -555,18 +577,22 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
         fur_line,
         hb,
     );
-    p.blob(&lumpy(36.5, hy + 2.6, 3.4, 2.2, 8, 0.03, 6));
+    p.blob(&lumpy(37.5, hy + 3.2, 4.4, 3.0, 8, 0.03, 6));
     p.fill(belly);
-    p.eye(36.6, hy - 1.2, 1.6);
-    p.ellipse(40.3, hy + 0.8, 1.2, 1.0);
+    p.eye(35.6, hy - 1.6, 2.1);
+    p.ellipse(41.3, hy + 1.4, 1.4, 1.1);
     p.fill((0.15, 0.08, 0.06, 1.0));
-    p.blush(35.5, hy + 2.0, 1.7);
+    p.cat_mouth(40.6, hy + 2.6, 1.0, (0.45, 0.22, 0.12, 1.0));
+    p.blush(32.0, hy + 3.2, 1.9);
     if carry {
-        draw_acorn(&mut p, 38.0, hy + 8.0, 1.0);
+        draw_acorn(&mut p, 37.5, hy + 10.5, 1.0);
     }
-    // little front paw
-    p.blob(&lumpy(33.0, hy + 6.5, 1.8, 1.4, 6, 0.05, 7));
-    p.fill(darker(fur, 0.9));
+    // little front paws
+    for dx in [0.0f32, 3.2] {
+        p.blob(&lumpy(33.5 + dx, hy + 9.5, 2.0, 1.6, 6, 0.05, 7));
+        p.fill(darker(fur, 0.9));
+    }
+    p.ink(INK);
     p
 }
 
@@ -635,6 +661,7 @@ pub fn draw_acorn(p: &mut Painter, cx: f32, cy: f32, s: f32) {
 pub fn acorn() -> Painter {
     let mut p = Painter::new(14, 16);
     draw_acorn(&mut p, 7.0, 7.5, 1.0);
+    p.ink(INK);
     p
 }
 
@@ -723,6 +750,7 @@ pub fn mushroom(kind: usize) -> Painter {
     p.blush(13.6, 17.4, 1.0);
     p.spline(&[(10.3, 17.6), (11.0, 18.2), (11.7, 17.6)]);
     p.stroke((0.4, 0.25, 0.2, 0.8), 0.5, true);
+    p.ink(INK);
     p
 }
 

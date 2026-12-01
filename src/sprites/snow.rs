@@ -1,11 +1,14 @@
 //! Winter sprites: soft, rounded and a little lumpy, like things made of snow.
 
+use super::painter::INK;
 use super::painter::{Painter, Pt, Rgba, bbox, darker, linear, lumpy, radial, rgb};
 use crate::util::Rng;
 use std::f32::consts::PI;
 
 pub const S_PENG: f32 = 1.25;
 pub const S_BUNNY: f32 = 1.2;
+/// Unscaled bunny canvas height (feet 2 px above the bottom).
+pub const BUNNY_H: f32 = 39.0;
 pub const SCARVES: [(f32, f32, f32); 4] = [
     (0.84, 0.25, 0.27),
     (0.27, 0.62, 0.42),
@@ -135,6 +138,7 @@ pub fn ball(r: f32) -> Painter {
     let size = (2.0 * r).ceil() + 2.0 * pad;
     let mut p = Painter::new(size as u32, size as u32);
     sphere(&mut p, size / 2.0, size / 2.0, r, r as u64);
+    p.ink(INK);
     p
 }
 
@@ -290,6 +294,7 @@ pub fn snowman(
         SCARVES[outfit % 4],
         seed,
     );
+    p.ink(INK);
     (p, [-g.half, g.top, w as f32, h as f32])
 }
 
@@ -669,6 +674,7 @@ pub fn penguin(pose: &str, facing: f32) -> Painter {
             navy,
         );
         foot(&mut p, 3.0, base - 4.5, 3.0, orange);
+        p.ink(INK);
         return p;
     }
     let fy = match pose {
@@ -752,12 +758,13 @@ pub fn penguin(pose: &str, facing: f32) -> Painter {
     // little tuft
     p.spline(&[(15.5, 6.2), (16.4, 3.4), (18.5, 2.6)]);
     p.stroke(navy, 1.2, true);
+    p.ink(INK);
     p
 }
 
 /// pose: sit | hop | alert
 pub fn bunny(pose: &str, facing: f32) -> Painter {
-    let (w, h) = (32.0, 36.0);
+    let (w, h) = (32.0, BUNNY_H);
     let mut p = Painter::new((w * S_BUNNY) as u32, (h * S_BUNNY) as u32);
     p.scale(S_BUNNY, S_BUNNY);
     if facing < 0.0 {
@@ -770,21 +777,21 @@ pub fn bunny(pose: &str, facing: f32) -> Painter {
     let pink = (1.0, 0.68, 0.76, 1.0);
     let (hx, hy, body, ear_rot) = match pose {
         "hop" => (
-            24.5,
-            base - 13.5,
+            23.0,
+            base - 13.0,
             (14.0, base - 8.0, 11.5, 6.6),
             (1.05f32, 1.25f32),
         ),
         "alert" => (
             21.5,
-            base - 19.5,
+            base - 18.5,
             (14.5, base - 9.0, 8.8, 8.4),
             (-0.08, 0.1),
         ),
         _ => (
-            22.5,
-            base - 15.5,
-            (14.0, base - 8.0, 10.0, 7.6),
+            22.0,
+            base - 15.0,
+            (14.0, base - 7.5, 10.0, 7.6),
             (0.4, 0.65),
         ),
     };
@@ -795,25 +802,25 @@ pub fn bunny(pose: &str, facing: f32) -> Painter {
     // ears (behind the head)
     for (i, rot) in [ear_rot.0, ear_rot.1].iter().enumerate() {
         p.save();
-        p.translate(hx - 2.5 + i as f32 * 3.4, hy - 3.5);
+        p.translate(hx - 3.0 + i as f32 * 4.2, hy - 5.0);
         p.rotate(-rot);
         let ear: Vec<Pt> = vec![
             (0.0, 1.0),
-            (2.6, -3.5),
-            (2.4, -11.0),
-            (0.0, -14.0),
-            (-2.2, -11.0),
-            (-2.4, -3.5),
+            (3.0, -3.5),
+            (3.0, -9.5),
+            (0.0, -12.5),
+            (-2.8, -9.5),
+            (-2.8, -3.5),
         ];
         let eb = bbox(&ear);
         p.shaded(&|p: &mut Painter| p.blob(&ear), white, shadow, line, eb);
         p.blob(&[
             (0.0, -1.5),
-            (1.2, -5.0),
-            (1.0, -10.5),
-            (0.0, -12.0),
-            (-1.0, -10.5),
-            (-1.2, -5.0),
+            (1.5, -4.5),
+            (1.4, -9.0),
+            (0.0, -10.8),
+            (-1.3, -9.0),
+            (-1.5, -4.5),
         ]);
         p.fill_shader(linear(
             0.0,
@@ -829,29 +836,25 @@ pub fn bunny(pose: &str, facing: f32) -> Painter {
     let bb = bbox(&bpts);
     p.shaded(&|p: &mut Painter| p.blob(&bpts), white, shadow, line, bb);
     // head
-    let head = lumpy(hx, hy, 6.8, 6.0, 12, 0.03, 4);
+    let head = lumpy(hx, hy, 8.8, 7.8, 14, 0.03, 4);
     let hb = bbox(&head);
     p.shaded(&|p: &mut Painter| p.blob(&head), white, shadow, line, hb);
-    p.eye(hx + 2.6, hy - 1.0, 1.65);
-    p.blush(hx + 1.5, hy + 2.6, 1.9);
-    // nose + tiny "w" mouth
+    p.eye(hx + 3.0, hy - 1.0, 2.1);
+    p.blush(hx + 2.0, hy + 3.4, 2.1);
+    // nose + tiny ":3" mouth
     p.blob(&[
-        (hx + 5.6, hy + 0.6),
-        (hx + 6.8, hy + 0.7),
-        (hx + 6.2, hy + 1.6),
+        (hx + 7.4, hy + 0.8),
+        (hx + 8.8, hy + 0.9),
+        (hx + 8.1, hy + 2.0),
     ]);
     p.fill(pink);
-    p.spline(&[
-        (hx + 5.3, hy + 2.3),
-        (hx + 5.8, hy + 2.9),
-        (hx + 6.3, hy + 2.3),
-    ]);
-    p.stroke((0.75, 0.5, 0.55, 0.8), 0.6, true);
+    p.cat_mouth(hx + 7.9, hy + 2.2, 1.0, (0.75, 0.5, 0.55, 0.9));
     // front paw
     let paw_x = if pose == "hop" { 23.0 } else { 19.5 };
     let paw = lumpy(paw_x, base - 1.6, 2.6, 1.6, 8, 0.05, 1);
     let pb = bbox(&paw);
     p.shaded(&|p: &mut Painter| p.blob(&paw), white, shadow, line, pb);
+    p.ink(INK);
     p
 }
 
@@ -884,28 +887,21 @@ pub fn robin(pose: &str, facing: f32) -> Painter {
         }
         p.stroke(rgb(0.45, 0.32, 0.25), 0.9, true);
     }
-    // round body + head
-    let body: Vec<Pt> = vec![
-        (6.0, base - 9.0),
-        (9.5, base - 13.5),
-        (15.0, base - 14.0),
-        (19.0, base - 17.0),
-        (22.5, base - 15.5),
-        (22.8, base - 11.5),
-        (20.0, base - 5.0),
-        (13.0, base - 2.0),
-        (7.5, base - 4.5),
-    ];
+    // a round little ball of a bird
+    let body = lumpy(13.5, base - 8.0, 8.5, 7.2, 14, 0.02, 3);
     let bb = bbox(&body);
     p.shaded(&|p: &mut Painter| p.blob(&body), brown, shadow, line, bb);
+    let head = lumpy(17.0, base - 12.0, 6.0, 5.6, 12, 0.02, 5);
+    let hb = bbox(&head);
+    p.shaded(&|p: &mut Painter| p.blob(&head), brown, shadow, line, hb);
     // red breast
     let breast: Vec<Pt> = vec![
-        (14.0, base - 11.0),
-        (19.5, base - 12.5),
-        (21.8, base - 9.5),
-        (19.2, base - 4.8),
-        (14.5, base - 3.2),
-        (12.5, base - 6.5),
+        (16.0, base - 10.0),
+        (21.5, base - 10.5),
+        (22.0, base - 7.0),
+        (18.5, base - 2.8),
+        (13.5, base - 2.0),
+        (12.5, base - 6.0),
     ];
     let rb = bbox(&breast);
     p.shaded(
@@ -947,13 +943,15 @@ pub fn robin(pose: &str, facing: f32) -> Painter {
     }
     p.stroke((0.3, 0.2, 0.14, 0.5), 0.5, true);
     p.restore();
-    p.eye(19.5, base - 14.0, 1.25);
+    p.eye(19.0, base - 13.0, 1.6);
+    p.blush(17.5, base - 10.0, 1.2);
     p.blob(&[
-        (22.4, base - 13.9),
-        (25.5, base - 12.9),
-        (22.4, base - 11.9),
+        (22.2, base - 13.4),
+        (25.0, base - 12.4),
+        (22.2, base - 11.4),
     ]);
     p.fill(rgb(0.96, 0.78, 0.25));
+    p.ink(INK);
     p
 }
 

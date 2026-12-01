@@ -2,21 +2,22 @@
 //! jar, shooting stars, and the night folk (owl, fox cub, bats, raccoon, luna
 //! moths and crickets). Everything faces right; `facing < 0` mirrors it.
 
+use super::painter::INK;
 use super::painter::{Painter, Pt, Rgba, bbox, darker, linear, lumpy};
 use std::f32::consts::{PI, TAU};
 
 pub const OWL_W: f32 = 38.0;
 pub const OWL_H: f32 = 44.0;
-pub const FOX_W: f32 = 50.0;
-pub const FOX_H: f32 = 34.0;
-pub const COON_W: f32 = 50.0;
-pub const COON_H: f32 = 36.0;
+pub const FOX_W: f32 = 54.0;
+pub const FOX_H: f32 = 40.0;
+pub const COON_W: f32 = 54.0;
+pub const COON_H: f32 = 42.0;
 pub const BAT_FLY_W: f32 = 44.0;
 pub const BAT_FLY_H: f32 = 26.0;
 pub const BAT_HANG_W: f32 = 22.0;
 pub const BAT_HANG_H: f32 = 30.0;
-pub const CRICKET_W: f32 = 22.0;
-pub const CRICKET_H: f32 = 16.0;
+pub const CRICKET_W: f32 = 25.0;
+pub const CRICKET_H: f32 = 20.0;
 pub const JAR_W: f32 = 26.0;
 pub const JAR_H: f32 = 32.0;
 pub const TUFT_W: f32 = 18.0;
@@ -478,6 +479,7 @@ pub fn owl(pose: &str, look: i32) -> Painter {
     }
     p.blob(&[(fx - 1.6, hy + 2.2), (fx + 1.6, hy + 2.2), (fx, hy + 5.2)]);
     p.fill((0.96, 0.66, 0.3, 1.0));
+    p.ink(INK);
     p
 }
 
@@ -489,55 +491,111 @@ const FOX_WHITE: Rgba = (1.0, 0.96, 0.9, 1.0);
 const FOX_SOCK: Rgba = (0.32, 0.22, 0.24, 1.0);
 
 fn fox_tail(p: &mut Painter, pts: [Pt; 3], fat: f32) {
-    p.taper(&pts, fat * 0.6, fat, FOX);
-    p.circle(pts[2].0, pts[2].1, fat * 0.5);
+    // a big fluffy brush: fat in the middle, white tip
+    let (a, b, c) = (pts[0], pts[1], pts[2]);
+    let n = (c.0 - b.0, c.1 - b.1);
+    let len = (n.0 * n.0 + n.1 * n.1).sqrt().max(1e-3);
+    let (nx, ny) = (-n.1 / len, n.0 / len);
+    let (ux, uy) = (n.0 / len, n.1 / len);
+    let brush: Vec<Pt> = vec![
+        a,
+        (b.0 + nx * fat * 0.5, b.1 + ny * fat * 0.5),
+        (
+            c.0 + nx * fat * 0.55 - ux * fat * 0.2,
+            c.1 + ny * fat * 0.55 - uy * fat * 0.2,
+        ),
+        (
+            c.0 + nx * fat * 0.25 + ux * fat * 0.3,
+            c.1 + ny * fat * 0.25 + uy * fat * 0.3,
+        ),
+        (c.0 + ux * fat * 0.45, c.1 + uy * fat * 0.45),
+        (
+            c.0 - nx * fat * 0.25 + ux * fat * 0.3,
+            c.1 - ny * fat * 0.25 + uy * fat * 0.3,
+        ),
+        (
+            c.0 - nx * fat * 0.55 - ux * fat * 0.2,
+            c.1 - ny * fat * 0.55 - uy * fat * 0.2,
+        ),
+        (b.0 - nx * fat * 0.5, b.1 - ny * fat * 0.5),
+    ];
+    shape(p, &brush, FOX, FOX_SHADOW, Some(0.7));
+    p.blob(&[
+        (
+            c.0 + nx * fat * 0.42 - ux * fat * 0.05,
+            c.1 + ny * fat * 0.42 - uy * fat * 0.05,
+        ),
+        (
+            c.0 + nx * fat * 0.22 + ux * fat * 0.3,
+            c.1 + ny * fat * 0.22 + uy * fat * 0.3,
+        ),
+        (c.0 + ux * fat * 0.44, c.1 + uy * fat * 0.44),
+        (
+            c.0 - nx * fat * 0.22 + ux * fat * 0.3,
+            c.1 - ny * fat * 0.22 + uy * fat * 0.3,
+        ),
+        (
+            c.0 - nx * fat * 0.42 - ux * fat * 0.05,
+            c.1 - ny * fat * 0.42 - uy * fat * 0.05,
+        ),
+        (c.0 - ux * fat * 0.12, c.1 - uy * fat * 0.12 + 0.6),
+    ]);
     p.fill(FOX_WHITE);
 }
 
+/// A big round chibi fox face; (hx, hy) is the middle of the head.
 fn fox_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
-    for (dx, lean) in [(-4.5f32, -1.0f32), (3.5, 1.0)] {
+    for (dx, lean) in [(-6.5f32, -1.5f32), (5.5, 1.5)] {
         let ear: Vec<Pt> = vec![
-            (hx + dx - 3.0, hy - 4.0),
-            (hx + dx + lean, hy - 12.5),
-            (hx + dx + 3.2, hy - 4.5),
+            (hx + dx - 4.5, hy - 5.0),
+            (hx + dx + lean, hy - 15.5),
+            (hx + dx + 4.5, hy - 5.5),
         ];
         shape(p, &ear, FOX, FOX_SHADOW, Some(0.7));
         p.blob(&[
-            (hx + dx - 1.4, hy - 5.0),
-            (hx + dx + lean * 0.8, hy - 10.0),
-            (hx + dx + 1.6, hy - 5.2),
+            (hx + dx - 2.2, hy - 6.5),
+            (hx + dx + lean * 0.8, hy - 12.5),
+            (hx + dx + 2.2, hy - 6.7),
         ]);
-        p.fill((0.4, 0.25, 0.28, 0.9));
+        p.fill((0.45, 0.24, 0.28, 0.95));
     }
-    let head = lumpy(hx, hy, 8.5, 7.0, 14, 0.02, 21);
+    let head = lumpy(hx, hy, 11.0, 9.5, 16, 0.02, 21);
     shape(p, &head, FOX, FOX_SHADOW, Some(0.8));
-    let muzzle: Vec<Pt> = vec![
-        (hx + 1.0, hy + 0.5),
-        (hx + 7.0, hy - 0.2),
-        (hx + 11.5, hy + 2.0),
-        (hx + 9.5, hy + 5.0),
-        (hx + 2.0, hy + 6.2),
-        (hx - 5.5, hy + 4.0),
+    // white cheek fluff along the bottom of the face, with two little points
+    let cheeks: Vec<Pt> = vec![
+        (hx - 10.5, hy + 1.5),
+        (hx - 13.0, hy + 5.0),
+        (hx - 6.0, hy + 8.8),
+        (hx, hy + 9.4),
+        (hx + 6.0, hy + 8.8),
+        (hx + 13.0, hy + 5.0),
+        (hx + 10.5, hy + 1.5),
+        (hx, hy + 3.0),
     ];
-    shape(p, &muzzle, FOX_WHITE, (0.8, 0.68, 0.6, 0.5), None);
-    p.ellipse(hx + 11.0, hy + 2.0, 1.5, 1.2);
-    p.fill((0.12, 0.08, 0.1, 1.0));
-    for dx in [-1.5f32, 4.0] {
+    shape(p, &cheeks, FOX_WHITE, (0.85, 0.72, 0.62, 0.5), None);
+    // tiny nose and a ":3" mouth
+    p.ellipse(hx + 1.0, hy + 3.4, 1.5, 1.1);
+    p.fill((0.15, 0.08, 0.1, 1.0));
+    match eyes {
+        "yip" => p.open_mouth(hx + 1.0, hy + 5.0, 2.0),
+        _ => p.cat_mouth(hx + 1.0, hy + 4.3, 1.4, (0.3, 0.16, 0.14, 1.0)),
+    }
+    for dx in [-4.5f32, 6.0] {
         match eyes {
-            "closed" => p.eye_closed(hx + dx, hy - 1.2, 1.4, (0.25, 0.15, 0.12, 1.0)),
+            "closed" | "yip" => p.eye_closed(hx + dx, hy - 1.0, 2.0, (0.25, 0.15, 0.12, 1.0)),
             "sleep" => {
                 p.spline(&[
-                    (hx + dx - 1.4, hy - 1.0),
-                    (hx + dx, hy - 0.2),
-                    (hx + dx + 1.4, hy - 1.0),
+                    (hx + dx - 2.0, hy - 1.0),
+                    (hx + dx, hy + 0.2),
+                    (hx + dx + 2.0, hy - 1.0),
                 ]);
-                p.stroke((0.25, 0.15, 0.12, 1.0), 0.7, true);
+                p.stroke((0.25, 0.15, 0.12, 1.0), 0.9, true);
             }
-            _ => p.eye(hx + dx, hy - 1.4, 1.6),
+            _ => p.eye(hx + dx, hy - 1.2, 2.2),
         }
     }
-    p.blush(hx - 3.8, hy + 2.8, 1.8);
-    p.blush(hx + 6.5, hy + 2.8, 1.5);
+    p.blush(hx - 8.0, hy + 3.2, 2.0);
+    p.blush(hx + 9.5, hy + 3.2, 2.0);
 }
 
 /// pose: "walk1", "walk2", "sit", "wag1", "wag2", "pounce", "nap", "yip".
@@ -549,119 +607,76 @@ pub fn fox(pose: &str, facing: f32) -> Painter {
     }
     let base = h - 1.5;
     if pose == "nap" {
-        let body = lumpy(24.0, base - 7.0, 14.0, 7.5, 16, 0.03, 31);
+        let body = lumpy(24.0, base - 7.5, 15.0, 8.0, 16, 0.03, 31);
         shape(&mut p, &body, FOX, FOX_SHADOW, Some(0.8));
-        // tail curled round over the nose
+        fox_head(&mut p, 37.0, base - 10.0, "sleep");
+        // tail curled round in front, over the chin
         fox_tail(
             &mut p,
-            [(10.0, base - 4.0), (22.0, base + 0.5), (36.0, base - 2.0)],
-            7.0,
+            [(10.0, base - 3.0), (26.0, base - 0.5), (42.0, base - 3.0)],
+            9.0,
         );
-        fox_head(&mut p, 34.0, base - 9.0, "sleep");
+        p.ink(INK);
         return p;
     }
     let sit = matches!(pose, "sit" | "wag1" | "wag2" | "yip");
     let pounce = pose == "pounce";
-    // tail
     let tail = match pose {
-        "wag1" => [(12.0, base - 5.0), (5.0, base - 12.0), (6.0, base - 22.0)],
-        "wag2" => [(12.0, base - 5.0), (3.0, base - 9.0), (1.5, base - 18.0)],
-        "pounce" => [(10.0, base - 12.0), (4.0, base - 17.0), (2.5, base - 24.0)],
-        _ if sit => [(12.0, base - 2.0), (5.0, base - 4.0), (3.0, base - 12.0)],
-        _ => [(10.0, base - 11.0), (4.0, base - 11.0), (1.5, base - 16.0)],
+        "wag1" => [(16.0, base - 6.0), (8.0, base - 13.0), (7.0, base - 24.0)],
+        "wag2" => [(16.0, base - 6.0), (6.0, base - 10.0), (2.5, base - 20.0)],
+        "pounce" => [(13.0, base - 13.0), (7.0, base - 19.0), (5.0, base - 27.0)],
+        _ if sit => [(16.0, base - 3.0), (8.0, base - 5.0), (5.0, base - 14.0)],
+        _ => [(13.0, base - 10.0), (6.5, base - 13.0), (4.0, base - 21.0)],
     };
-    fox_tail(&mut p, tail, 6.5);
-    // legs (behind)
-    let step = if pose == "walk2" { 2.5 } else { -2.5 };
+    fox_tail(&mut p, tail, 10.0);
+    // stubby legs
+    let step = if pose == "walk2" { 1.6 } else { -1.6 };
     let legs: Vec<(f32, f32)> = if sit {
-        vec![(26.0, base), (30.0, base)]
+        vec![(23.5, base), (30.0, base)]
     } else if pounce {
         vec![
-            (13.0, base),
-            (17.0, base - 1.5),
-            (33.0, base - 4.0),
-            (37.0, base - 6.0),
+            (15.0, base),
+            (20.0, base - 1.0),
+            (29.0, base - 3.0),
+            (34.0, base - 4.5),
         ]
     } else {
         vec![
-            (14.0 + step, base),
-            (18.0 - step, base),
+            (16.0 + step, base),
+            (21.0 - step, base),
             (28.0 - step, base),
-            (32.0 + step, base),
+            (33.0 + step, base),
         ]
     };
     for (x, y) in &legs {
-        p.taper(
-            &[(*x, y - 9.0), (*x, *y - 1.0)],
-            3.4,
-            3.0,
-            darker(FOX, 0.92),
-        );
-        p.circle(*x, y - 1.2, 1.8);
-        p.fill(FOX_SOCK);
+        p.stub(*x, y - 8.0, *y, 4.6, darker(FOX, 0.94), Some(FOX_SOCK));
     }
-    // body
-    let body: Vec<Pt> = if sit {
-        vec![
-            (13.0, base - 4.0),
-            (17.0, base - 15.0),
-            (26.0, base - 18.0),
-            (31.0, base - 8.0),
-            (28.0, base - 0.5),
-            (15.0, base - 0.5),
-        ]
+    // a round little bean of a body
+    let (bx, by, brx, bry) = if sit {
+        (25.0, base - 8.0, 8.5, 8.5)
     } else if pounce {
-        vec![
-            (9.0, base - 10.0),
-            (20.0, base - 15.0),
-            (33.0, base - 13.0),
-            (37.0, base - 7.0),
-            (24.0, base - 5.0),
-            (11.0, base - 5.0),
-        ]
+        (24.0, base - 10.5, 12.0, 6.5)
     } else {
-        vec![
-            (10.0, base - 9.0),
-            (20.0, base - 14.0),
-            (31.0, base - 13.0),
-            (35.0, base - 8.0),
-            (26.0, base - 5.0),
-            (12.0, base - 5.0),
-        ]
+        (24.0, base - 10.0, 12.0, 6.5)
     };
+    let body = lumpy(bx, by, brx, bry, 14, 0.015, 33);
     shape(&mut p, &body, FOX, FOX_SHADOW, Some(0.8));
-    let chest: Vec<Pt> = if sit {
-        vec![
-            (25.0, base - 15.0),
-            (30.0, base - 9.0),
-            (27.0, base - 3.0),
-            (23.5, base - 8.0),
-        ]
-    } else {
-        vec![
-            (30.0, base - 12.0),
-            (35.0, base - 8.0),
-            (30.0, base - 5.5),
-            (27.0, base - 8.0),
-        ]
-    };
-    shape(&mut p, &chest, FOX_WHITE, (0.8, 0.7, 0.6, 0.5), None);
+    p.ellipse(bx + brx * 0.45, by + bry * 0.15, brx * 0.42, bry * 0.62);
+    p.fill(FOX_WHITE);
     let (hx, hy) = if sit {
-        (30.0, base - 21.0)
+        (28.0, base - 24.0)
     } else if pounce {
-        (38.0, base - 15.0)
+        (37.5, base - 18.0)
     } else {
-        (36.0, base - 17.0)
+        (36.0, base - 19.0)
     };
     let eyes = match pose {
-        "wag1" | "wag2" | "yip" => "closed",
+        "wag1" | "wag2" => "closed",
+        "yip" => "yip",
         _ => "open",
     };
     fox_head(&mut p, hx, hy, eyes);
-    if pose == "yip" {
-        p.ellipse(hx + 7.5, hy + 4.2, 1.6, 1.3);
-        p.fill((0.55, 0.2, 0.25, 1.0));
-    }
+    p.ink(INK);
     p
 }
 
@@ -778,6 +793,7 @@ pub fn bat(pose: &str) -> Painter {
                     (0.3, 0.24, 0.35, 1.0),
                 );
             }
+            p.ink(INK);
             p
         }
         _ => {
@@ -790,6 +806,7 @@ pub fn bat(pose: &str) -> Painter {
             let body = lumpy(cx, cy + 3.0, 4.5, 5.5, 12, 0.03, 47);
             shape(&mut p, &body, BAT, BAT_SHADOW, Some(0.7));
             bat_face(&mut p, cx, cy - 1.0, false);
+            p.ink(INK);
             p
         }
     }
@@ -803,58 +820,70 @@ const COON_DARK: Rgba = (0.22, 0.21, 0.28, 1.0);
 const COON_LIGHT: Rgba = (0.96, 0.95, 0.98, 1.0);
 
 fn coon_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
-    for dx in [-5.0f32, 4.0] {
-        let ear = lumpy(hx + dx, hy - 6.0, 3.0, 3.2, 8, 0.05, 51);
+    for dx in [-7.0f32, 6.0] {
+        let ear = lumpy(hx + dx, hy - 8.0, 4.0, 4.2, 8, 0.05, 51);
         shape(p, &ear, COON, COON_SHADOW, Some(0.6));
-        p.circle(hx + dx, hy - 6.0, 1.4);
-        p.fill((0.85, 0.75, 0.8, 1.0));
+        p.circle(hx + dx, hy - 7.6, 2.0);
+        p.fill((0.92, 0.75, 0.82, 1.0));
     }
-    let head = lumpy(hx, hy, 9.0, 7.0, 14, 0.02, 53);
+    let head = lumpy(hx, hy, 11.5, 9.5, 16, 0.02, 53);
     shape(p, &head, COON, COON_SHADOW, Some(0.8));
     // white brows & cheeks
     let cheeks: Vec<Pt> = vec![
-        (hx - 7.0, hy - 1.0),
-        (hx - 3.0, hy - 4.5),
-        (hx + 1.5, hy - 2.0),
-        (hx + 6.0, hy - 4.5),
-        (hx + 9.5, hy - 0.5),
-        (hx + 10.5, hy + 3.0),
-        (hx + 2.0, hy + 6.0),
-        (hx - 6.0, hy + 4.0),
+        (hx - 10.5, hy + 0.5),
+        (hx - 5.5, hy - 5.5),
+        (hx + 0.5, hy - 3.0),
+        (hx + 6.5, hy - 5.5),
+        (hx + 11.0, hy + 0.5),
+        (hx + 10.0, hy + 6.0),
+        (hx, hy + 9.0),
+        (hx - 10.0, hy + 6.0),
     ];
     shape(p, &cheeks, COON_LIGHT, (0.75, 0.75, 0.82, 0.5), None);
     // the bandit mask
     let mask: Vec<Pt> = vec![
-        (hx - 6.5, hy - 1.0),
-        (hx - 2.0, hy - 2.6),
-        (hx + 1.5, hy - 0.8),
-        (hx + 5.0, hy - 2.6),
-        (hx + 9.0, hy - 0.5),
-        (hx + 7.0, hy + 2.6),
-        (hx + 2.0, hy + 1.4),
-        (hx - 4.0, hy + 2.6),
+        (hx - 10.5, hy - 0.5),
+        (hx - 5.0, hy - 3.6),
+        (hx, hy - 1.4),
+        (hx + 5.0, hy - 3.6),
+        (hx + 10.5, hy - 0.5),
+        (hx + 8.0, hy + 3.6),
+        (hx + 3.0, hy + 3.0),
+        (hx, hy + 1.2),
+        (hx - 3.0, hy + 3.0),
+        (hx - 8.0, hy + 3.6),
     ];
     p.blob(&mask);
     p.fill(COON_DARK);
-    for dx in [-2.0f32, 5.0] {
+    for dx in [-4.6f32, 4.6] {
         match eyes {
             "wide" => {
-                p.circle(hx + dx, hy, 2.0);
+                p.circle(hx + dx, hy, 2.8);
                 p.fill((1.0, 1.0, 1.0, 1.0));
-                p.circle(hx + dx, hy, 1.1);
+                p.circle(hx + dx, hy, 1.3);
                 p.fill((0.05, 0.05, 0.08, 1.0));
             }
-            "closed" => p.eye_closed(hx + dx, hy, 1.4, (0.95, 0.95, 1.0, 1.0)),
-            _ => {
-                p.eye(hx + dx, hy, 1.5);
-            }
+            "closed" => p.eye_closed(hx + dx, hy + 0.3, 2.0, (0.95, 0.95, 1.0, 1.0)),
+            _ => p.eye(hx + dx, hy, 2.1),
         }
     }
-    p.ellipse(hx + 10.5, hy + 2.6, 1.5, 1.2);
+    p.ellipse(hx, hy + 4.4, 1.6, 1.2);
     p.fill((0.1, 0.08, 0.12, 1.0));
-    p.blush(hx - 4.5, hy + 3.8, 1.6);
-    p.blush(hx + 7.0, hy + 4.4, 1.4);
+    match eyes {
+        "wide" => {
+            p.ellipse(hx, hy + 7.0, 1.2, 1.4);
+            p.fill((0.42, 0.14, 0.2, 1.0));
+        }
+        "closed" => p.open_mouth(hx, hy + 5.8, 1.8),
+        _ => p.cat_mouth(hx, hy + 5.2, 1.3, (0.3, 0.26, 0.34, 1.0)),
+    }
+    p.blush(hx - 8.0, hy + 4.6, 1.9);
+    p.blush(hx + 8.0, hy + 4.6, 1.9);
 }
+
+/// Where the raccoon's paw holds the lantern, relative to the sprite's
+/// bottom centre (facing right).
+pub const COON_GRIP: (f32, f32) = (21.0, -15.0);
 
 /// pose: "walk1", "walk2", "peek", "freeze", "wave", "run1", "run2".
 pub fn raccoon(pose: &str, facing: f32) -> Painter {
@@ -865,87 +894,97 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
     }
     let base = h - 1.5;
     let upright = matches!(pose, "freeze" | "wave" | "peek");
-    // striped tail
+    // big fluffy striped tail
     let tail: [Pt; 3] = if upright {
-        [(18.0, base - 3.0), (9.0, base - 4.0), (5.0, base - 12.0)]
+        [(20.0, base - 4.0), (11.0, base - 6.0), (6.0, base - 16.0)]
     } else {
-        [(12.0, base - 9.0), (5.0, base - 11.0), (2.5, base - 17.0)]
+        [(15.0, base - 10.0), (8.0, base - 13.0), (5.0, base - 21.0)]
     };
-    p.taper(&tail, 6.0, 5.0, COON);
+    p.taper(&tail, 8.0, 7.5, COON);
     for k in 0..3 {
-        let t = 0.35 + k as f32 * 0.24;
+        let t = 0.3 + k as f32 * 0.27;
         let (x, y) = (
             tail[0].0 + (tail[2].0 - tail[0].0) * t,
             tail[0].1 + (tail[2].1 - tail[0].1) * t,
         );
-        p.circle(x, y, 2.7);
+        p.ellipse(x, y, 3.8, 2.4);
         p.fill(COON_DARK);
     }
-    // legs
+    p.circle(tail[2].0, tail[2].1, 3.6);
+    p.fill(COON_DARK);
+    // stubby legs
     let step = match pose {
-        "walk2" | "run2" => 2.5,
-        _ => -2.5,
+        "walk2" | "run2" => 1.8,
+        _ => -1.8,
     };
     let legs: Vec<f32> = if upright {
-        vec![20.0, 25.0]
+        vec![22.0, 29.0]
     } else {
-        vec![15.0 + step, 19.0 - step, 29.0 - step, 33.0 + step]
+        vec![16.0 + step, 21.0 - step, 28.0 - step, 33.0 + step]
     };
     for x in legs {
-        p.taper(
-            &[(x, base - 8.0), (x, base - 1.0)],
-            3.4,
-            3.0,
-            darker(COON, 0.85),
+        p.stub(
+            x,
+            base - 8.0,
+            base,
+            4.8,
+            darker(COON, 0.86),
+            Some(COON_DARK),
         );
-        p.circle(x, base - 1.2, 1.8);
-        p.fill(COON_DARK);
     }
-    let body: Vec<Pt> = if upright {
-        vec![
-            (15.0, base - 4.0),
-            (17.0, base - 16.0),
-            (25.0, base - 20.0),
-            (30.0, base - 10.0),
-            (27.0, base - 0.5),
-            (17.0, base - 0.5),
-        ]
+    let (bx, by, brx, bry) = if upright {
+        (26.0, base - 8.5, 9.0, 8.5)
     } else {
-        vec![
-            (10.0, base - 9.0),
-            (20.0, base - 16.0),
-            (32.0, base - 14.0),
-            (36.0, base - 8.0),
-            (27.0, base - 5.0),
-            (12.0, base - 5.0),
-        ]
+        (24.5, base - 10.0, 12.5, 7.0)
     };
+    let body = lumpy(bx, by, brx, bry, 14, 0.015, 55);
     shape(&mut p, &body, COON, COON_SHADOW, Some(0.8));
+    p.ellipse(bx + brx * 0.35, by + bry * 0.2, brx * 0.45, bry * 0.6);
+    p.fill(darker(COON_LIGHT, 0.95));
     let (hx, hy) = if upright {
-        (27.0, base - 23.0)
+        (29.0, base - 25.0)
     } else {
-        (37.0, base - 17.0)
+        (37.0, base - 21.0)
     };
-    // little hands
+    let (gx, gy) = (w / 2.0 + COON_GRIP.0, base + 1.5 + COON_GRIP.1);
+    // little arms
     match pose {
         "freeze" => {
-            for (x, y) in [(27.0f32, base - 15.0), (31.0, base - 14.0)] {
-                p.circle(x, y, 2.0);
-                p.fill(COON_DARK);
-            }
+            // one paw up in surprise, the other still holding the lantern out
+            p.circle(25.0, base - 14.0, 2.6);
+            p.fill(COON_DARK);
+            p.taper(
+                &[(32.0, base - 9.0), (gx - 3.0, gy + 2.0), (gx, gy)],
+                4.0,
+                3.4,
+                COON,
+            );
+            p.circle(gx, gy, 2.5);
+            p.fill(COON_DARK);
         }
         "wave" => {
             p.taper(
                 &[
-                    (26.0, base - 14.0),
-                    (33.0, base - 22.0),
-                    (35.0, base - 28.0),
+                    (30.0, base - 11.0),
+                    (38.0, base - 18.0),
+                    (42.0, base - 27.0),
                 ],
-                3.0,
-                2.6,
+                4.0,
+                3.6,
                 COON,
             );
-            p.circle(35.0, base - 28.5, 2.2);
+            p.circle(42.0, base - 28.0, 2.8);
+            p.fill(COON_DARK);
+        }
+        "walk1" | "walk2" => {
+            // reaching forward with the lantern
+            p.taper(
+                &[(32.0, base - 9.0), (gx - 3.0, gy + 2.0), (gx, gy)],
+                4.0,
+                3.4,
+                COON,
+            );
+            p.circle(gx, gy, 2.5);
             p.fill(COON_DARK);
         }
         _ => {}
@@ -956,6 +995,7 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
         _ => "open",
     };
     coon_head(&mut p, hx, hy, eyes);
+    p.ink(INK);
     p
 }
 
@@ -1023,24 +1063,38 @@ pub fn moth(wing: usize, facing: f32) -> Painter {
             p.fill((0.55, 0.35, 0.5, 1.0));
         }
     }
-    let body = lumpy(cx, cy + 2.0, 2.2, 5.0, 10, 0.05, 61);
+    // a fluffy little body and a round fuzzy face
+    let body = lumpy(cx, cy + 4.0, 3.0, 5.0, 10, 0.08, 61);
     shape(
         &mut p,
         &body,
-        (1.0, 1.0, 0.98, 1.0),
-        (0.7, 0.7, 0.75, 0.7),
+        (1.0, 1.0, 0.97, 1.0),
+        (0.72, 0.72, 0.78, 0.7),
         None,
     );
     for dir in [-1.0f32, 1.0] {
         p.spline(&[
-            (cx + dir * 0.6, cy - 2.5),
-            (cx + dir * 2.5, cy - 6.0),
-            (cx + dir * 4.5, cy - 7.0),
+            (cx + dir * 1.2, cy - 4.0),
+            (cx + dir * 3.0, cy - 7.5),
+            (cx + dir * 5.5, cy - 8.5),
         ]);
+        p.stroke((0.85, 0.72, 0.5, 1.0), 1.0, true);
+        p.circle(cx + dir * 5.5, cy - 8.5, 1.1);
+        p.fill((0.95, 0.82, 0.55, 1.0));
     }
-    p.stroke((0.85, 0.75, 0.55, 0.9), 0.8, true);
-    p.circle(cx + 0.8, cy - 1.8, 0.7);
-    p.fill((0.1, 0.08, 0.1, 1.0));
+    let face = lumpy(cx, cy - 1.0, 4.4, 3.9, 12, 0.08, 63);
+    shape(
+        &mut p,
+        &face,
+        (1.0, 1.0, 0.97, 1.0),
+        (0.72, 0.72, 0.78, 0.7),
+        None,
+    );
+    p.eye(cx - 1.7, cy - 1.2, 1.0);
+    p.eye(cx + 1.7, cy - 1.2, 1.0);
+    p.blush(cx - 3.0, cy + 0.9, 0.9);
+    p.blush(cx + 3.0, cy + 0.9, 0.9);
+    p.ink(INK);
     p
 }
 
@@ -1052,49 +1106,54 @@ pub fn cricket(pose: &str, facing: f32) -> Painter {
         p.flip_x(w);
     }
     let base = h - 1.0;
-    let low = if pose == "hush" { 1.5 } else { 0.0 };
-    let green = (0.45, 0.66, 0.35, 1.0);
-    let shadow = (0.18, 0.3, 0.15, 0.8);
-    // big hind leg
+    let low = if pose == "hush" { 2.0 } else { 0.0 };
+    let green = (0.5, 0.76, 0.38, 1.0);
+    let shadow = (0.2, 0.36, 0.17, 0.8);
+    // big springy hind leg
     p.taper(
         &[
-            (8.0, base - 4.0 + low),
-            (5.0, base - 9.0 + low),
+            (9.0, base - 4.0 + low),
+            (5.0, base - 10.5 + low),
             (2.5, base - 0.5),
         ],
+        3.0,
         2.0,
-        1.2,
         darker(green, 0.85),
     );
-    let body = lumpy(11.0, base - 4.0 + low, 6.0, 3.2, 12, 0.03, 71);
+    let body = lumpy(10.5, base - 4.5 + low, 6.0, 4.0, 12, 0.03, 71);
     shape(&mut p, &body, green, shadow, Some(0.6));
     if pose == "chirp" {
         let wing: Vec<Pt> = vec![
-            (7.0, base - 6.0),
-            (10.0, base - 11.0),
-            (14.0, base - 9.0),
-            (12.0, base - 5.5),
+            (6.0, base - 7.0),
+            (9.0, base - 13.0),
+            (14.0, base - 10.5),
+            (12.0, base - 6.0),
         ];
-        shape(&mut p, &wing, (0.72, 0.88, 0.6, 0.9), shadow, Some(0.5));
+        shape(&mut p, &wing, (0.78, 0.93, 0.62, 0.95), shadow, Some(0.5));
     }
-    let head = lumpy(16.5, base - 5.0 + low, 3.0, 2.8, 10, 0.03, 73);
-    shape(&mut p, &head, green, shadow, Some(0.6));
-    p.eye(17.5, base - 5.6 + low, 1.0);
     for k in [0.0f32, 1.0] {
         p.spline(&[
-            (17.5, base - 7.0 + low),
-            (19.0 + k, base - 11.0 + low * 2.0),
-            (21.0, base - 13.5 + k * 2.0 + low * 3.0),
+            (17.5 - k * 2.0, base - 10.0 + low),
+            (19.5 + k, base - 14.0 + low * 1.5),
+            (22.5 - k * 2.0, base - 16.0 + k * 1.5 + low * 2.0),
         ]);
     }
-    p.stroke((0.3, 0.42, 0.25, 0.9), 0.6, true);
-    for x in [10.0f32, 13.5] {
-        p.taper(
-            &[(x, base - 2.5 + low), (x - 0.5, base)],
-            1.0,
-            0.8,
-            darker(green, 0.8),
-        );
+    p.stroke((0.3, 0.45, 0.24, 1.0), 0.8, true);
+    for x in [9.0f32, 13.0] {
+        p.stub(x, base - 3.0 + low, base, 1.8, darker(green, 0.8), None);
     }
+    // big round head
+    let head = lumpy(17.0, base - 6.5 + low, 4.8, 4.5, 12, 0.02, 73);
+    shape(&mut p, &head, green, shadow, Some(0.6));
+    if pose == "hush" {
+        p.eye_closed(18.0, base - 7.0 + low, 1.4, (0.15, 0.22, 0.12, 1.0));
+    } else {
+        p.eye(18.2, base - 7.2 + low, 1.5);
+    }
+    p.blush(19.5, base - 4.0 + low, 1.1);
+    if pose == "chirp" {
+        p.open_mouth(20.3, base - 5.2, 0.9);
+    }
+    p.ink(INK);
     p
 }
