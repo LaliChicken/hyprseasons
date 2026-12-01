@@ -171,6 +171,26 @@ with its block, like `decoration:active_opacity`, is added if the base theme
 doesn't have it. To give any other theme weather, drop a `hyprseasons.toml`
 into its folder.
 
+#### Spotify (Spicetify)
+
+Each recipe also has a `[spicetify]` palette, so Spotify matches the season:
+frosty Nord blues, rainy periwinkle, pumpkin and mustard, sakura pink, or
+moonlit iris and firefly gold, plus a little seasonal garland above the
+player bar and softer, glowier buttons. With HyDE's Spotify support set up
+(spicetify-cli and its "Sleek" theme), run once:
+
+```sh
+hyprseasons spicetify themes/*
+```
+
+This adds a "Hyprseasons" Spicetify theme (Sleek's CSS plus
+[`contrib/spicetify/hyprseasons.css`](contrib/spicetify/hyprseasons.css)) and
+a wallbash template, then writes each installed season theme's palette.
+After that, HyDE recolours Spotify on every theme switch as usual. Your other
+themes keep their normal wallbash colours. `make-theme` writes the palette
+too. To go back, run `spicetify config current_theme Sleek` and `spicetify
+apply`.
+
 ## Controls
 
 | Command | What it does |

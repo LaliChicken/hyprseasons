@@ -27,3 +27,28 @@ wallpapers = [
   "Cat Latte/comfy.png",
   "Cat Latte/frieren-3.jpg",
 ]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify themes/*`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#eceff4"
+subtext            = "#d8dee9"
+nav-active-text    = "#88c0d0"
+main               = "#2e3440"
+sidebar            = "#2b303b"
+player             = "#2b303b"
+card               = "#3b4252"
+shadow             = "#1c2028"
+main-secondary     = "#3b4252"
+button             = "#88c0d0"
+button-secondary   = "#81a1c1"
+button-active      = "#8fbcbb"
+button-disabled    = "#4c566a"
+nav-active         = "#3b4a5c"
+play-button        = "#88c0d0"
+tab-active         = "#434c5e"
+notification       = "#5e81ac"
+notification-error = "#bf616a"
+playback-bar       = "#a3d4e0"
+misc               = "#4c566a"
+season             = "#000001"

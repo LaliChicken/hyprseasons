@@ -19,3 +19,28 @@ wallpapers = [
   "Material Sakura/material_pastel_1.jpg",
   "Cat Latte/sakura_zenitsu.jpg",
 ]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify themes/*`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#fde8f0"
+subtext            = "#e8bfd0"
+nav-active-text    = "#ff9ec4"
+main               = "#2a1f2b"
+sidebar            = "#241a25"
+player             = "#241a25"
+card               = "#3a2a3b"
+shadow             = "#160f17"
+main-secondary     = "#3d2c3f"
+button             = "#ff9ec4"
+button-secondary   = "#ffc8a8"
+button-active      = "#f78fb3"
+button-disabled    = "#4d3a4f"
+nav-active         = "#4d3550"
+play-button        = "#ff9ec4"
+tab-active         = "#4d3550"
+notification       = "#9ccfd8"
+notification-error = "#eb6f92"
+playback-bar       = "#ffc8a8"
+misc               = "#5e4560"
+season             = "#000004"

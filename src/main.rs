@@ -11,6 +11,7 @@ mod hypr;
 mod render;
 mod rgb;
 mod sim;
+mod spicetify;
 mod sprites;
 mod theme;
 mod util;
@@ -46,6 +47,10 @@ COMMANDS:
     bulldoze    send bulldozers to clear the piles on window tops and the ground
     make-theme <RECIPE_DIR> [--force]
                 build a HyDE theme from a recipe in themes/ (needs HyDE)
+    spicetify [RECIPE_DIR...]
+                theme Spotify too: install the Hyprseasons Spicetify theme and
+                write each installed season theme's colours (needs HyDE and
+                spicetify-cli), e.g. `hyprseasons spicetify themes/*`
 
 OPTIONS:
     -c, --config <FILE>   always use this config (ignores HyDE themes)
@@ -101,6 +106,26 @@ fn main() {
                     .join("hyde/themes");
                 match theme::make(std::path::Path::new(dir), &themes, force) {
                     Ok(_) => return,
+                    Err(e) => {
+                        eprintln!("{e:#}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+            "spicetify" => {
+                let recipes: Vec<PathBuf> = args[i + 1..]
+                    .iter()
+                    .filter(|a| !a.starts_with('-'))
+                    .map(PathBuf::from)
+                    .collect();
+                let gate = gate::Gate::new(None, None);
+                let hyde = gate
+                    .hyde_themes
+                    .parent()
+                    .map(PathBuf::from)
+                    .unwrap_or_default();
+                match spicetify::setup(&recipes, &hyde, gate.hyde_theme()) {
+                    Ok(()) => return,
                     Err(e) => {
                         eprintln!("{e:#}");
                         std::process::exit(1);

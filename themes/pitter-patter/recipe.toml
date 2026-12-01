@@ -13,3 +13,28 @@ wallpapers = [
   "Rain Dark/rain_girl_door.jpg",
   "Rain Dark/umbrella_street.jpg",
 ]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify themes/*`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#cdd6f4"
+subtext            = "#a6adc8"
+nav-active-text    = "#b4befe"
+main               = "#1e1e2e"
+sidebar            = "#181825"
+player             = "#181825"
+card               = "#313244"
+shadow             = "#11111b"
+main-secondary     = "#313244"
+button             = "#b4befe"
+button-secondary   = "#89b4fa"
+button-active      = "#f5c2e7"
+button-disabled    = "#45475a"
+nav-active         = "#363a58"
+play-button        = "#b4befe"
+tab-active         = "#45475a"
+notification       = "#89b4fa"
+notification-error = "#f38ba8"
+playback-bar       = "#89dceb"
+misc               = "#585b70"
+season             = "#000002"

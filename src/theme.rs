@@ -164,6 +164,9 @@ pub fn make(recipe_dir: &Path, themes: &Path, force: bool) -> Result<PathBuf> {
         recipe_dir.join("hyprseasons.toml"),
         out.join("hyprseasons.toml"),
     )?;
+    if crate::spicetify::write_theme_palette(recipe_dir, &out)? {
+        println!("  Spotify palette written (run `hyprseasons spicetify` once to enable it)");
+    }
     // gather the wallpapers this machine has
     let walls = out.join("wallpapers");
     std::fs::create_dir_all(&walls)?;

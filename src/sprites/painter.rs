@@ -72,7 +72,6 @@ impl Painter {
         }
     }
 
-
     // ── transforms ──
     pub fn save(&mut self) {
         self.stack.push(self.t);

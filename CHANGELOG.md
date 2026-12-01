@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Spotify follows the seasons: `hyprseasons spicetify themes/*` installs a
+  "Hyprseasons" Spicetify theme that HyDE recolours on each theme switch.
+  Each recipe has a `[spicetify]` palette, and season themes get a little
+  garland and glowier buttons. Other themes keep their wallbash colours.
 - Cartoonier art everywhere: critters and props get bold line art (an inked
   rim inside each silhouette), flat cel shading with a shine, bigger sparkly
   eyes and stronger blush. The fox, raccoon, kitten, shiba, hedgehog,

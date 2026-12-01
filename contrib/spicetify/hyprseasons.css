@@ -1,0 +1,56 @@
+/*
+ * hyprseasons: seasonal touches for Spotify, added after HyDE's Sleek CSS.
+ *
+ * Each season theme's palette sets a `season` colour (#000001 winter,
+ * #000002 rain, #000003 autumn, #000004 spring, #000005 summer night); any
+ * other HyDE theme sets #000000 and gets plain Sleek. The rules below key off
+ * it with CSS style queries, so non-season themes are left untouched.
+ */
+
+/* a little garland of the season above the player bar */
+body::after {
+  position: fixed;
+  right: 22px;
+  bottom: 96px;
+  z-index: 9999;
+  pointer-events: none;
+  font-size: 15px;
+  letter-spacing: 7px;
+  opacity: 0.8;
+  color: var(--spice-button);
+  text-shadow: 0 0 8px rgba(var(--spice-rgb-button), 0.55);
+}
+
+@container style(--spice-season: #000001) {
+  body::after { content: "❄ ❅ ❆ ⛄"; }
+}
+@container style(--spice-season: #000002) {
+  body::after { content: "☂ ⋅ ˚ ⋅ 🐸"; }
+}
+@container style(--spice-season: #000003) {
+  body::after { content: "🍂 🍁 🦔 🍄"; }
+}
+@container style(--spice-season: #000004) {
+  body::after { content: "🌸 ✿ 🐣 🌷"; }
+}
+@container style(--spice-season: #000005) {
+  body::after { content: "✦ ⋆ 🌙 ⋆ ✧"; }
+}
+
+/* softer, rounder, glowier in every season */
+@container style(--spice-season: #000001) or style(--spice-season: #000002) or style(--spice-season: #000003) or style(--spice-season: #000004) or style(--spice-season: #000005) {
+  .main-card-card,
+  .main-trackList-trackListRow,
+  .main-entityHeader-image,
+  .main-coverSlotExpanded-container {
+    border-radius: 14px !important;
+  }
+  .main-playButton-PlayButton button,
+  .main-playPauseButton-button,
+  button[data-testid="control-button-playpause"] {
+    box-shadow: 0 0 16px rgba(var(--spice-rgb-play-button), 0.55);
+  }
+  .playback-progressbar .x-progressBar-fillColor {
+    background: linear-gradient(90deg, var(--spice-button), var(--spice-playback-bar)) !important;
+  }
+}

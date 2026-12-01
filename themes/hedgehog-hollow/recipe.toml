@@ -18,3 +18,28 @@ wallpapers = [
   "Bad Blood/Sunset.png",
   "Gruvbox Retro/misty_forest.jpg",
 ]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify themes/*`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#fbf1c7"
+subtext            = "#d5c4a1"
+nav-active-text    = "#fabd2f"
+main               = "#282828"
+sidebar            = "#1d2021"
+player             = "#1d2021"
+card               = "#3c3836"
+shadow             = "#141617"
+main-secondary     = "#3c3836"
+button             = "#fe8019"
+button-secondary   = "#fabd2f"
+button-active      = "#d65d0e"
+button-disabled    = "#504945"
+nav-active         = "#4a3a2c"
+play-button        = "#fe8019"
+tab-active         = "#504945"
+notification       = "#d79921"
+notification-error = "#cc241d"
+playback-bar       = "#fabd2f"
+misc               = "#665c54"
+season             = "#000003"
