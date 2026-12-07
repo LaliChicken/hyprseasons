@@ -179,7 +179,10 @@ impl SpringSim {
         for i in 0..self.x.len() {
             let oy = self.y[i];
             self.x[i] += (wind * 0.6 + (nowf * 1.3 + self.phase[i]).sin() * self.sway[i]) * dt;
-            self.y[i] += self.speed[i] * (1.0 + 0.35 * (nowf * 2.1 + self.phase[i]).sin()) * dt;
+            self.y[i] += self.speed[i]
+                * (1.0 + 0.35 * (nowf * 2.1 + self.phase[i]).sin())
+                * cfg.fall_speed.max(0.05)
+                * dt;
             self.rot[i] += self.spin[i] * dt;
             if self.x[i] < -80.0 {
                 self.x[i] += w.w + 160.0;
@@ -597,8 +600,9 @@ impl SpringSim {
                 })
             }
         };
+        let mask = cfg.mask_windows();
         for i in 0..self.x.len() {
-            if self.y[i] < -30.0 {
+            if self.y[i] < -30.0 || (mask && w.covered(self.x[i], self.y[i])) {
                 continue;
             }
             let s = self.size[i] * if self.whole[i] { 1.6 } else { 1.0 };

@@ -335,6 +335,14 @@ pub struct World {
 }
 
 impl World {
+    /// Is (x, y) over a window? Falling bits there are hidden when they
+    /// should pass behind windows.
+    pub fn covered(&self, x: f32, y: f32) -> bool {
+        self.wins
+            .iter()
+            .any(|w| x >= w.left && x < w.right && y >= w.base && y < w.bottom)
+    }
+
     pub fn new(name: &str, w: f32, h: f32, cfg: &Config) -> World {
         World {
             name: name.to_string(),

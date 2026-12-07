@@ -2,8 +2,8 @@
 //! and the user's TOML is merged on top. Unknown keys are ignored.
 
 use anyhow::{Context, Result};
-use serde::Deserialize;
-use std::path::Path;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 /// Defaults shared by every mode (also the full list of keys).
 const BASE: &str = r##"
@@ -18,6 +18,8 @@ fps = 60
 monitors = []
 time_scale = 1.0
 placement = "front"
+fall_speed = 1.0
+pass_behind_windows = false
 
 # snow
 flake_color = "#ffffff"
@@ -175,7 +177,7 @@ impl ModeKind {
     }
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct RgbConfig {
     pub enabled: bool,
     pub fps: u32,
@@ -197,7 +199,7 @@ pub struct RgbConfig {
     pub star_color: String,
 }
 
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Serialize, Clone, Debug)]
 pub struct Config {
     pub mode: String,
     pub density: f32,
@@ -211,6 +213,11 @@ pub struct Config {
     pub time_scale: f32,
     /// "front" (over windows) or "behind" (only on the wallpaper).
     pub placement: String,
+    /// Multiplies how fast snow, rain, leaves and petals fall.
+    pub fall_speed: f32,
+    /// Falling bits are hidden where they cross a window, so they seem to pass
+    /// behind it (piles and critters stay in front).
+    pub pass_behind_windows: bool,
     // snow
     pub flake_color: String,
     pub pile_color_top: String,
@@ -291,13 +298,32 @@ impl Config {
         self.placement.trim().eq_ignore_ascii_case("behind")
     }
 
+    /// Hide falling bits where they cross a window (only matters in front).
+    pub fn mask_windows(&self) -> bool {
+        self.pass_behind_windows && !self.behind()
+    }
+
     pub fn mode_kind(&self) -> ModeKind {
         ModeKind::parse(&self.mode).unwrap_or(ModeKind::Snow)
     }
 
     /// Build a config from user TOML text (may be empty).
+    #[cfg(test)]
     pub fn from_str(user: &str) -> Result<Config> {
-        let user: toml::Table = toml::from_str(user).context("parsing config")?;
+        Config::from_parts(user, None, None)
+    }
+
+    /// The user's TOML, then the season's saved tweaks from the menu on top.
+    /// `mode` (from `--mode`) replaces the file's mode.
+    pub fn from_parts(
+        user: &str,
+        tweaks: Option<&toml::Table>,
+        mode: Option<ModeKind>,
+    ) -> Result<Config> {
+        let mut user: toml::Table = toml::from_str(user).context("parsing config")?;
+        if let Some(m) = mode {
+            user.insert("mode".into(), m.name().into());
+        }
         let mut t: toml::Table = toml::from_str(BASE).expect("built-in defaults");
         let mode = user
             .get("mode")
@@ -316,12 +342,22 @@ impl Config {
             &toml::from_str(extra).expect("built-in mode defaults"),
         );
         merge(&mut t, &user);
+        if let Some(tw) = tweaks
+            .and_then(|t| t.get(mode.name()))
+            .and_then(|v| v.as_table())
+        {
+            let mut tw = tw.clone();
+            tw.remove("mode");
+            tw.remove("rgb");
+            merge(&mut t, &tw);
+        }
         // ints written as floats and vice versa are both fine
         let fixed = normalise(toml::Value::Table(t));
         let cfg: Config = fixed.try_into().context("config values")?;
         Ok(cfg)
     }
 
+    #[cfg(test)]
     pub fn load(path: &Path) -> Result<Config> {
         let text =
             std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
@@ -332,6 +368,55 @@ impl Config {
     pub fn defaults(mode: ModeKind) -> Config {
         Config::from_str(&format!("mode = \"{}\"", mode.name())).expect("defaults")
     }
+}
+
+/// Where the menu keeps its tweaks: one table per season, e.g. `[snow]`.
+pub fn tweaks_path() -> PathBuf {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config")
+        })
+        .join("hyprseasons")
+        .join("tweaks.toml")
+}
+
+pub fn load_tweaks(path: &Path) -> toml::Table {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| toml::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_tweaks(path: &Path, t: &toml::Table) -> Result<()> {
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let body = toml::to_string(t)?;
+    let tmp = path.with_extension("toml.tmp");
+    std::fs::write(
+        &tmp,
+        format!("# hyprseasons menu tweaks (Super+Alt+H), one table per season\n\n{body}"),
+    )?;
+    std::fs::rename(&tmp, path)?;
+    Ok(())
+}
+
+/// Read a value typed by the menu or `hyprseasons set`: TOML if it parses
+/// (`true`, `0.5`, `"behind"`, `[1, 2]`), otherwise a plain string.
+pub fn parse_value(raw: &str) -> toml::Value {
+    let raw = raw.trim();
+    toml::from_str::<toml::Table>(&format!("v = {raw}"))
+        .ok()
+        .and_then(|mut t| t.remove("v"))
+        .unwrap_or_else(|| toml::Value::String(raw.to_string()))
+}
+
+/// Settings the menu may change: every plain top-level key except the mode
+/// and the monitor list.
+pub fn tweakable(key: &str) -> bool {
+    let base: toml::Table = toml::from_str(BASE).expect("built-in defaults");
+    !matches!(key, "mode" | "monitors") && base.get(key).is_some_and(|v| !v.is_table())
 }
 
 /// Make the user-friendly: accept `fps = 60.0` or `wind = 12` interchangeably.
@@ -425,6 +510,49 @@ mod tests {
         assert_eq!(sp.mode_kind(), ModeKind::Spring);
         let mm = Config::load(&root.join("themes/moonlit-meadow/hyprseasons.toml")).unwrap();
         assert_eq!(mm.mode_kind(), ModeKind::Night);
+    }
+
+    #[test]
+    fn tweaks_apply_to_their_season_only() {
+        let tw: toml::Table = toml::from_str(
+            "[snow]\ndensity = 2\npenguin = false\nmode = \"rain\"\n[rain]\nfrogs = 0.0",
+        )
+        .unwrap();
+        let s = Config::from_parts("mode = \"snow\"\ndensity = 0.5", Some(&tw), None).unwrap();
+        assert_eq!(s.mode_kind(), ModeKind::Snow);
+        assert_eq!(s.density, 2.0);
+        assert!(!s.penguin);
+        let r = Config::from_parts("mode = \"snow\"", Some(&tw), Some(ModeKind::Rain)).unwrap();
+        assert_eq!(r.mode_kind(), ModeKind::Rain);
+        assert_eq!(r.frogs, 0);
+        assert_eq!(r.density, 1.0);
+        assert!(!r.pass_behind_windows);
+        assert_eq!(r.fall_speed, 1.0);
+        let bad: toml::Table = toml::from_str("[snow]\npenguin = \"lots\"").unwrap();
+        assert!(Config::from_parts("", Some(&bad), None).is_err());
+    }
+
+    #[test]
+    fn values_and_keys_for_the_menu() {
+        assert_eq!(parse_value("0.5"), toml::Value::Float(0.5));
+        assert_eq!(parse_value("true"), toml::Value::Boolean(true));
+        assert_eq!(parse_value("behind"), toml::Value::String("behind".into()));
+        assert_eq!(
+            parse_value("\"front\""),
+            toml::Value::String("front".into())
+        );
+        assert!(tweakable("density") && tweakable("penguin") && tweakable("pass_behind_windows"));
+        assert!(!tweakable("mode") && !tweakable("rgb") && !tweakable("nope"));
+        let p =
+            std::env::temp_dir().join(format!("hyprseasons-tweaks-{}.toml", std::process::id()));
+        let mut t = toml::Table::new();
+        t.insert(
+            "night".into(),
+            toml::Value::Table(toml::from_str("bats = 4").unwrap()),
+        );
+        save_tweaks(&p, &t).unwrap();
+        assert_eq!(load_tweaks(&p), t);
+        let _ = std::fs::remove_file(&p);
     }
 
     #[test]

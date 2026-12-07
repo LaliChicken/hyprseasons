@@ -188,8 +188,10 @@ impl LeavesSim {
             let oy = self.y[i];
             let swirl = (self.y[i] * 0.012 + nowf * 2.2 + self.phase[i]).sin() * 90.0 * gust;
             self.x[i] += (wnd * 0.7 + (nowf * 1.1 + self.phase[i]).sin() * self.sway[i]) * dt;
-            self.y[i] +=
-                (self.speed[i] * (1.0 + 0.25 * (nowf * 2.3 + self.phase[i]).sin()) + swirl) * dt;
+            self.y[i] += (self.speed[i] * (1.0 + 0.25 * (nowf * 2.3 + self.phase[i]).sin())
+                + swirl)
+                * cfg.fall_speed.max(0.05)
+                * dt;
             self.rot[i] += self.spin[i] * (1.0 + 2.0 * gust) * dt;
             if self.x[i] < -80.0 {
                 self.x[i] += w.w + 160.0;
@@ -813,8 +815,9 @@ impl LeavesSim {
             })
         };
         let nowf = now as f32;
+        let mask = cfg.mask_windows();
         for i in 0..self.x.len() {
-            if self.y[i] < -30.0 {
+            if self.y[i] < -30.0 || (mask && w.covered(self.x[i], self.y[i])) {
                 continue;
             }
             let s = self.size[i];

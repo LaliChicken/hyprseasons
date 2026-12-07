@@ -705,7 +705,11 @@ impl NightSim {
         }
         // fireflies
         let body = sp_.get("firefly", nt::firefly_body);
+        let mask = cfg.mask_windows();
         for fl in &self.ff {
+            if mask && !fl.caught && w.covered(fl.x, fl.y) {
+                continue;
+            }
             let l = self.light(fl, fl.x / w.w.max(1.0), now);
             if fl.caught {
                 f.front

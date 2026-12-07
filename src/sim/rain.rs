@@ -188,6 +188,7 @@ impl RainSim {
         }
         self.vx = wind;
         let amt = 3.5 * cfg.accumulation_rate * cfg.time_scale;
+        let fall = cfg.fall_speed.max(0.05);
         let umb = self
             .umbrella
             .filter(|u| u.2 > 0.3)
@@ -196,7 +197,7 @@ impl RainSim {
             let oy = self.y[i];
             let par = 0.6 + 0.2 * self.depth[i] as f32;
             self.x[i] += wind * par * dt;
-            self.y[i] += self.speed[i] * dt;
+            self.y[i] += self.speed[i] * fall * dt;
             if self.x[i] < -80.0 {
                 self.x[i] += w.w + 160.0;
             } else if self.x[i] > w.w + 80.0 {
@@ -556,7 +557,11 @@ impl RainSim {
                 })
             })
             .collect();
+        let mask = cfg.mask_windows();
         for i in 0..self.x.len() {
+            if mask && w.covered(self.x[i], self.y[i]) {
+                continue;
+            }
             if self.y[i] > -30.0 {
                 let r = &streaks[self.depth[i] as usize];
                 // pivot on the drop's head (bottom-centre of the streak sprite)

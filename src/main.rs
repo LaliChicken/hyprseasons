@@ -8,6 +8,7 @@ mod config;
 mod control;
 mod gate;
 mod hypr;
+mod menu;
 mod render;
 mod rgb;
 mod sim;
@@ -45,6 +46,14 @@ COMMANDS:
     behind [on|off]
                 draw the weather behind windows (on the wallpaper only), or in front again
     bulldoze    send bulldozers to clear the piles on window tops and the ground
+    menu        a menu (rofi) to tune the current season live: how much falls,
+                how fast, how it piles up, whether it passes behind windows,
+                and which critters appear. Bound to Super+Alt+H.
+    get         the current season's live settings, as JSON
+    set <KEY> <VALUE>
+                change one setting of the current season live (saved in
+                ~/.config/hyprseasons/tweaks.toml), e.g. `set density 2`
+    reset [KEY] undo the menu's changes for the current season (or one key)
     make-theme <RECIPE_DIR> [--force]
                 build a HyDE theme from a recipe in themes/ (needs HyDE)
     spicetify   theme Spotify too: install the Hyprseasons Spicetify theme and
@@ -143,17 +152,37 @@ fn main() {
                     std::process::exit(2);
                 }
             }
-            cmd if control::Cmd::parse(cmd).is_some() => {
-                // `behind` takes an optional on|off
-                let mut line = cmd.to_string();
-                if cmd == "behind"
-                    && let Some(a) = args
+            "menu" => {
+                if let Err(e) = menu::run() {
+                    eprintln!("{e:#}");
+                    std::process::exit(1);
+                }
+                return;
+            }
+            cmd if control::Cmd::parse(&args[i..].join(" ")).is_some()
+                || control::Cmd::parse(cmd).is_some() =>
+            {
+                // `behind [on|off]`, `set KEY VALUE…` and `reset [KEY]` take the rest
+                let line = match cmd {
+                    "set" | "reset" => args[i..].join(" "),
+                    "behind" => match args
                         .get(i + 1)
                         .filter(|a| matches!(a.as_str(), "on" | "off"))
-                {
-                    line = format!("behind {a}");
+                    {
+                        Some(a) => format!("behind {a}"),
+                        None => cmd.to_string(),
+                    },
+                    _ => cmd.to_string(),
+                };
+                if control::Cmd::parse(&line).is_none() {
+                    eprintln!("usage: hyprseasons set <KEY> <VALUE> | reset [KEY]");
+                    std::process::exit(2);
                 }
                 match control::send(&line) {
+                    Ok(reply) if reply.starts_with("error: ") => {
+                        eprintln!("{}", &reply[7..]);
+                        std::process::exit(1);
+                    }
                     Ok(reply) => println!("{reply}"),
                     Err(e) => {
                         eprintln!("{e}");
@@ -161,6 +190,10 @@ fn main() {
                     }
                 }
                 return;
+            }
+            "set" => {
+                eprintln!("usage: hyprseasons set <KEY> <VALUE>   e.g. set density 2");
+                std::process::exit(2);
             }
             other => {
                 eprintln!("unknown argument '{other}' (try --help)");

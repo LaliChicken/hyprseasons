@@ -17,6 +17,8 @@ brush_radius = 22.0        # size of the cursor brush that wipes / rakes / splas
 fps = 60                   # animation frame rate cap
 monitors = []              # e.g. ["DP-1"]; empty = every monitor
 placement = "front"        # "behind" draws the weather on the wallpaper only, under your windows (no lightning in rain)
+fall_speed = 1.0           # how fast snow, rain, leaves and petals fall (multiplier)
+pass_behind_windows = false # falling bits disappear behind windows; piles and critters stay on top
 
 # ── snow ──
 snowmen = true             # circle the cursor over snow to roll a snowball; stack three for a snowman

@@ -88,12 +88,13 @@ impl SnowSim {
             self.next_robin = now + w.rng.range(20.0, 45.0) as f64;
         }
         let amt = 9.0 * cfg.accumulation_rate * cfg.time_scale;
+        let fall = cfg.fall_speed.max(0.05);
         for i in 0..self.x.len() {
             let sway = (t * 0.9 + self.phase[i]).sin() * self.sway[i];
             let par = (self.depth[i] as f32 + 1.0) / 4.0;
             let oy = self.y[i];
             self.x[i] += (wind * par + sway * 0.5) * dt;
-            self.y[i] += self.speed[i] * dt;
+            self.y[i] += self.speed[i] * fall * dt;
             if self.x[i] < -60.0 {
                 self.x[i] += w.w + 120.0;
             } else if self.x[i] > w.w + 60.0 {
@@ -587,8 +588,12 @@ impl SnowSim {
                 })
             })
             .collect();
+        let mask = cfg.mask_windows();
         for i in 0..self.x.len() {
             let (x, y, mut s) = (self.x[i], self.y[i], self.size[i]);
+            if mask && w.covered(x, y) {
+                continue;
+            }
             if self.depth[i] == 3 {
                 s *= 1.6; // crystals need a bit more room for their arms
             }

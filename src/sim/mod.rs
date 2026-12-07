@@ -119,6 +119,47 @@ impl Engine {
         }
     }
 
+    /// Swap in a changed config of the same season, live: the particles and
+    /// critters start afresh with the new settings, but piles, puddles,
+    /// snowmen and what we know about windows carry over.
+    pub fn retune(&mut self, cfg: Config) {
+        let saved = self.save_bodies();
+        let (cap_w, cap_g) = (cfg.max_pile_window, cfg.max_pile_ground);
+        let mut fresh = Engine::new(cfg, self.border);
+        fresh.debug = self.debug;
+        std::mem::swap(&mut fresh.sprites, &mut self.sprites);
+        let recap = |p: &mut Pile, cap: f32| {
+            p.cap = cap;
+            p.h.iter_mut().for_each(|v| *v = v.min(cap));
+        };
+        if fresh.mode() == self.mode() {
+            for old in &mut self.monitors {
+                let (w, h) = (old.world.w, old.world.h);
+                let i = fresh.add_monitor(&old.name, old.gx, old.gy, w, h);
+                if i == usize::MAX {
+                    continue;
+                }
+                let (ow, nw) = (&mut old.world, &mut fresh.monitors[i].world);
+                nw.ground = std::mem::replace(&mut ow.ground, Pile::new(1.0, 0.0));
+                recap(&mut nw.ground, cap_g);
+                nw.piles = std::mem::take(&mut ow.piles);
+                nw.piles.values_mut().for_each(|p| recap(p, cap_w));
+                nw.wins = std::mem::take(&mut ow.wins);
+                nw.alive = std::mem::take(&mut ow.alive);
+                nw.hidden = ow.hidden;
+                nw.dozers = std::mem::take(&mut ow.dozers);
+                nw.cursor_now = ow.cursor_now;
+                nw.cursor_rest = ow.cursor_rest;
+            }
+            fresh.parked = std::mem::take(&mut self.parked);
+            fresh.parked.values_mut().for_each(|p| recap(p, cap_w));
+            fresh.last_geo = std::mem::take(&mut self.last_geo);
+            fresh.cursor = self.cursor;
+            fresh.load_bodies(&saved);
+        }
+        *self = fresh;
+    }
+
     /// Send bulldozers out on every visible monitor.
     pub fn bulldoze(&mut self, now: f64) {
         if self.mode() == ModeKind::Night {
@@ -631,5 +672,100 @@ impl Engine {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn client(addr: &str, x: f32, y: f32, w: f32, h: f32) -> Client {
+        Client {
+            address: addr.into(),
+            x,
+            y,
+            w,
+            h,
+            workspace: 1,
+            monitor: 0,
+            floating: false,
+            fullscreen: 0,
+            focus_history: 0,
+            mapped: true,
+            hidden: false,
+        }
+    }
+
+    #[test]
+    fn retune_keeps_piles_windows_and_snowmen() {
+        let mut e = Engine::new(Config::defaults(ModeKind::Snow), 2.0);
+        e.add_monitor("A", 0.0, 0.0, 1200.0, 800.0);
+        let mons = [HMon {
+            id: 0,
+            name: "A".into(),
+            x: 0.0,
+            y: 0.0,
+            active_ws: 1,
+            special_ws: 0,
+        }];
+        let clients = [client("0xw", 200.0, 300.0, 500.0, 300.0)];
+        e.apply_windows(&mons, &clients, 0.0);
+        let w = &mut e.monitors[0].world;
+        assert_eq!(w.wins.len(), 1);
+        let addr = w.wins[0].addr.clone();
+        w.piles.get_mut(&addr).unwrap().deposit(100.0, 50.0);
+        w.ground.deposit(300.0, 50.0);
+        w.add_body(
+            600.0,
+            790.0,
+            vec![20.0, 14.0, 10.0],
+            kinds::Kind::Snowman(Default::default()),
+        );
+        let before = w.piles[&addr].max();
+        assert!(before > 0.0);
+
+        let mut cfg = Config::defaults(ModeKind::Snow);
+        cfg.density = 2.0;
+        cfg.max_pile_window = before / 2.0;
+        cfg.penguin = false;
+        e.retune(cfg);
+        let w = &e.monitors[0].world;
+        assert_eq!(e.cfg.density, 2.0);
+        assert_eq!(w.wins.len(), 1, "windows carry over");
+        assert!(
+            (w.piles[&addr].max() - before / 2.0).abs() < 1e-3,
+            "pile kept, trimmed to the new cap"
+        );
+        assert!(w.ground.max() > 0.0, "ground pile kept");
+        assert_eq!(w.bodies.iter().filter(|b| b.is_snowman()).count(), 1);
+
+        // a different season starts afresh
+        e.retune(Config::defaults(ModeKind::Rain));
+        assert_eq!(e.mode(), ModeKind::Rain);
+        assert!(e.monitors.is_empty());
+    }
+
+    #[test]
+    fn covered_means_over_a_window() {
+        let mut e = Engine::new(Config::defaults(ModeKind::Spring), 2.0);
+        e.add_monitor("A", 0.0, 0.0, 1200.0, 800.0);
+        let w = &mut e.monitors[0].world;
+        w.wins.push(Win {
+            addr: "a".into(),
+            left: 100.0,
+            base: 100.0,
+            width: 200.0,
+            right: 300.0,
+            bottom: 400.0,
+        });
+        assert!(w.covered(150.0, 200.0));
+        assert!(!w.covered(150.0, 90.0));
+        assert!(!w.covered(350.0, 200.0));
+        let mut cfg = Config::defaults(ModeKind::Spring);
+        assert!(!cfg.mask_windows());
+        cfg.pass_behind_windows = true;
+        assert!(cfg.mask_windows());
+        cfg.placement = "behind".into();
+        assert!(!cfg.mask_windows(), "already under the windows");
     }
 }

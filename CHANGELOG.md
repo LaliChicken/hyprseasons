@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- A settings menu: `hyprseasons menu` (Super+Alt+H) opens a rofi menu to
+  tune the running season live: how much falls, fall speed, pile-up rate and
+  depth, wind, whether falling bits pass behind windows, and every critter.
+  Changes apply without a restart and are kept per season in
+  `~/.config/hyprseasons/tweaks.toml`. `hyprseasons set KEY VALUE`, `reset
+  [KEY]` and `get` do the same from a shell.
+- New keys: `fall_speed`, and `pass_behind_windows` (falling bits disappear
+  behind windows while piles and critters stay in front).
+
 - Spotify follows the seasons: `hyprseasons spicetify` installs a
   "Hyprseasons" Spicetify theme that HyDE recolours on each theme switch.
   Each recipe has a `[spicetify]` palette, and season themes get a little

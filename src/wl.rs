@@ -1,6 +1,7 @@
 //! The Wayland side: one click-through overlay layer per output, pointer input
 //! for the bodies, and the frame loop.
 
+use crate::config::{self, Config};
 use crate::control::{self, Cmd};
 use crate::gate::{Choice, Gate};
 use crate::hypr::Hypr;
@@ -288,8 +289,120 @@ impl App {
         }
     }
 
+    /// The season config that is (or would be, if toggled on) running.
+    fn current(&self) -> Option<(Choice, Config)> {
+        if let Some(r) = &self.run {
+            return Some((r.choice.clone(), r.engine.cfg.clone()));
+        }
+        let c = self.gate.choose()?;
+        let cfg = self.gate.load(&c).ok()?;
+        Some((c, cfg))
+    }
+
+    /// Re-read the config and tweaks and hand them to the running weather
+    /// without a restart (a restart only if the season itself changed).
+    fn retune(&mut self) {
+        let Some(run) = self.run.as_mut() else { return };
+        let mut cfg = match self.gate.load(&run.choice) {
+            Ok(c) => c,
+            Err(e) => {
+                log::error!("{e:#}");
+                return;
+            }
+        };
+        if cfg.mode_kind() != run.engine.mode() {
+            return self.apply(true);
+        }
+        if let Some(b) = self.behind {
+            cfg.placement = if b { "behind" } else { "front" }.into();
+        }
+        let relayer = cfg.behind() != run.engine.cfg.behind();
+        run.engine.retune(cfg);
+        if relayer {
+            self.drop_layers();
+            for i in 0..self.outs.len() {
+                self.create_layer(i);
+            }
+        }
+    }
+
+    /// `set KEY VALUE` / `reset [KEY]`: save the tweak for this season, apply it live.
+    fn tweak(&mut self, key: Option<&str>, value: Option<&str>) -> Result<String, String> {
+        let (choice, cfg) = self.current().ok_or("no weather for this theme")?;
+        let mode = cfg.mode_kind();
+        let path = config::tweaks_path();
+        let mut all = config::load_tweaks(&path);
+        let mut season = all
+            .get(mode.name())
+            .and_then(|v| v.as_table())
+            .cloned()
+            .unwrap_or_default();
+        match (key, value) {
+            (Some(k), Some(v)) => {
+                if !config::tweakable(k) {
+                    return Err(format!("'{k}' isn't a setting the menu can change"));
+                }
+                season.insert(k.to_string(), config::parse_value(v));
+            }
+            (Some(k), None) => {
+                season.remove(k);
+            }
+            _ => season.clear(),
+        }
+        if season.is_empty() {
+            all.remove(mode.name());
+        } else {
+            all.insert(mode.name().into(), toml::Value::Table(season));
+        }
+        // refuse anything that wouldn't load
+        let text = std::fs::read_to_string(&choice.path).unwrap_or_default();
+        Config::from_parts(&text, Some(&all), self.gate.mode_override)
+            .map_err(|e| format!("{:#}", e).replace('\n', " "))?;
+        config::save_tweaks(&path, &all)
+            .map_err(|e| format!("saving {}: {e:#}", path.display()))?;
+        if key.is_none_or(|k| k == "placement") {
+            self.behind = None; // the menu's placement wins over `hyprseasons behind`
+        }
+        self.retune();
+        Ok(match (key, value) {
+            (Some(k), Some(v)) => format!("{} {k} = {v}", mode.name()),
+            (Some(k), None) => format!("{} {k} reset", mode.name()),
+            _ => format!("{} tweaks cleared", mode.name()),
+        })
+    }
+
     fn command(&mut self, cmd: Cmd) -> String {
         match cmd {
+            Cmd::Get => {
+                let Some((choice, cfg)) = self.current() else {
+                    return serde_json::json!({ "idle": true }).to_string();
+                };
+                let tweaked: Vec<String> = config::load_tweaks(&config::tweaks_path())
+                    .get(cfg.mode_kind().name())
+                    .and_then(|v| v.as_table())
+                    .map(|t| t.keys().cloned().collect())
+                    .unwrap_or_default();
+                return serde_json::json!({
+                    "idle": false,
+                    "on": self.run.is_some(),
+                    "label": choice.label,
+                    "tweaked": tweaked,
+                    "cfg": cfg,
+                })
+                .to_string();
+            }
+            Cmd::Set(k, v) => {
+                return match self.tweak(Some(&k), Some(&v)) {
+                    Ok(m) => m,
+                    Err(e) => format!("error: {e}"),
+                };
+            }
+            Cmd::Reset(k) => {
+                return match self.tweak(k.as_deref(), None) {
+                    Ok(m) => m,
+                    Err(e) => format!("error: {e}"),
+                };
+            }
             Cmd::Toggle => {
                 self.user_off = !self.user_off;
                 self.apply(true);
@@ -450,7 +563,7 @@ fn insert_signals(handle: &LoopHandle<'static, App>) -> anyhow::Result<()> {
                     let mut buf = [0u8; 64];
                     // SAFETY: we only read from our own end of the pipe
                     while matches!(unsafe { r.get_mut() }.read(&mut buf), Ok(n) if n > 0) {}
-                    app.command(cmd);
+                    app.command(cmd.clone());
                     Ok(PostAction::Continue)
                 },
             )

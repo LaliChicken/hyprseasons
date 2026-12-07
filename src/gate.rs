@@ -110,20 +110,17 @@ impl Gate {
     }
 
     pub fn load(&self, c: &Choice) -> anyhow::Result<Config> {
-        let mut cfg = Config::load(&c.path)?;
-        if let Some(m) = self.mode_override {
-            cfg = Config::from_str(&format!(
-                "{}\nmode = \"{}\"",
-                std::fs::read_to_string(&c.path)
-                    .unwrap_or_default()
-                    .lines()
-                    .filter(|l| !l.trim_start().starts_with("mode"))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-                m.name()
-            ))?;
-        }
-        Ok(cfg)
+        use anyhow::Context;
+        let text = std::fs::read_to_string(&c.path)
+            .with_context(|| format!("reading {}", c.path.display()))?;
+        let tweaks = crate::config::load_tweaks(&crate::config::tweaks_path());
+        Config::from_parts(&text, Some(&tweaks), self.mode_override).with_context(|| {
+            format!(
+                "in {} (or {})",
+                c.path.display(),
+                crate::config::tweaks_path().display()
+            )
+        })
     }
 }
 #[cfg(test)]

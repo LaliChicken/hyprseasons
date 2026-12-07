@@ -1,5 +1,5 @@
-//! `hyprseasons toggle|on|off|clear|reload|status|behind|bulldoze` talk to the daemon over a
-//! UNIX socket; the classic signals still work too.
+//! `hyprseasons toggle|on|off|clear|reload|status|behind|bulldoze|get|set|reset`
+//! talk to the daemon over a UNIX socket; the classic signals still work too.
 
 use anyhow::{Result, anyhow};
 use std::io::{BufRead, BufReader, Write};
@@ -7,7 +7,7 @@ use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::time::Duration;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
     Toggle,
     On,
@@ -19,10 +19,22 @@ pub enum Cmd {
     /// Weather behind windows: toggle (None) or set.
     Behind(Option<bool>),
     Bulldoze,
+    /// The live settings of the current season, as one line of JSON.
+    Get,
+    /// Change one setting of the current season (saved as a tweak).
+    Set(String, String),
+    /// Forget the current season's tweaks (or just one of them).
+    Reset(Option<String>),
 }
 
 impl Cmd {
     pub fn parse(s: &str) -> Option<Cmd> {
+        let s = s.trim();
+        if let Some(rest) = s.strip_prefix("set ") {
+            let (k, v) = rest.trim_start().split_once(char::is_whitespace)?;
+            let v = v.trim();
+            return (!v.is_empty()).then(|| Cmd::Set(k.to_string(), v.to_string()));
+        }
         let words: Vec<&str> = s.split_whitespace().collect();
         Some(match words.as_slice() {
             ["toggle"] => Cmd::Toggle,
@@ -36,6 +48,9 @@ impl Cmd {
             ["behind", "on"] => Cmd::Behind(Some(true)),
             ["behind", "off"] => Cmd::Behind(Some(false)),
             ["bulldoze"] => Cmd::Bulldoze,
+            ["get"] => Cmd::Get,
+            ["reset"] => Cmd::Reset(None),
+            ["reset", k] => Cmd::Reset(Some(k.to_string())),
             _ => return None,
         })
     }
@@ -95,6 +110,20 @@ mod tests {
         assert_eq!(Cmd::parse("behind off"), Some(Cmd::Behind(Some(false))));
         assert_eq!(Cmd::parse("bulldoze"), Some(Cmd::Bulldoze));
         assert_eq!(Cmd::parse("behind maybe"), None);
+        assert_eq!(Cmd::parse("get\n"), Some(Cmd::Get));
+        assert_eq!(
+            Cmd::parse("set grass_colors [\"#fff\", \"#000\"]\n"),
+            Some(Cmd::Set(
+                "grass_colors".into(),
+                "[\"#fff\", \"#000\"]".into()
+            ))
+        );
+        assert_eq!(Cmd::parse("set density"), None);
+        assert_eq!(Cmd::parse("reset"), Some(Cmd::Reset(None)));
+        assert_eq!(
+            Cmd::parse("reset bats"),
+            Some(Cmd::Reset(Some("bats".into())))
+        );
         assert_eq!(Cmd::parse("nope"), None);
     }
 }

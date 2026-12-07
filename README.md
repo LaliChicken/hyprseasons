@@ -202,14 +202,40 @@ apply`.
 | `hyprseasons status` | what's running |
 | `hyprseasons quit` | stop the daemon |
 | `hyprseasons behind [on\|off]` | draw the weather behind your windows (on the wallpaper only), or in front again |
+| `hyprseasons menu` | a menu to tune the current season live (see below) |
+| `hyprseasons set <KEY> <VALUE>` | change one setting of the current season live, e.g. `set density 2` |
+| `hyprseasons reset [KEY]` | undo the menu's changes for the current season (or one setting) |
+| `hyprseasons get` | the current season's live settings, as JSON |
 | `hyprseasons bulldoze` | send bulldozers to clear every pile: little ones along the window tops, then a big one along the bottom (nothing to clear at night) |
 
 Bind them in Hyprland, for example (Lua config):
 
 ```lua
-hl.bind("SUPER + ALT + H", hl.dsp.exec_cmd("hyprseasons behind"))
+hl.bind("SUPER + ALT + H", hl.dsp.exec_cmd("hyprseasons menu"))
 hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd("hyprseasons bulldoze"))
 ```
+
+### The settings menu
+
+`hyprseasons menu` opens a rofi menu (dressed like HyDE's own menus when HyDE
+is installed) for the season that's running:
+
+- **Weather** on or off.
+- **How much falls** (snowfall, rainfall, leaves, petals, or fireflies at
+  night) and **fall speed**.
+- **& windows**: *over* (everything in front), *behind* (falling bits pass
+  behind windows while piles and critters stay on top), or *wallpaper* (the
+  whole scene under your windows).
+- **Pile-up rate** and the deepest a pile gets on windows and on the ground.
+- **Wind**.
+- **What appears**: every critter and touch of the season, on or off, or how
+  many.
+- Clear the piles, or undo all your changes for the season.
+
+Changes apply straight away without clearing the piles; the critters start
+afresh. They're saved per season in `~/.config/hyprseasons/tweaks.toml`, on top
+of the theme's own config, so `make-theme --force` never loses them. Pressing
+the key again closes the menu.
 
 `placement = "behind"` in a config starts in that mode. Behind windows, falling
 weather only shows on the wallpaper and in the gaps, piles still sit on window
@@ -268,6 +294,8 @@ These are the ones you're most likely to tweak:
 | `fps` | `60` | frame rate cap |
 | `monitors` | `[]` | limit to these outputs |
 | `placement` | `front` | `behind` keeps the weather under your windows |
+| `fall_speed` | `1.0` | how fast things fall |
+| `pass_behind_windows` | `false` | falling bits disappear behind windows; piles and critters stay on top |
 | feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `owl`, `fairy_lights`, `lanterns`, … |
 
 ## Troubleshooting
