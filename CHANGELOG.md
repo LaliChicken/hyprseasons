@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fancier Spotify: each season theme now brings its own falling particles
+  (snow, rain, leaves, petals, fireflies), a garland under the top bar, a
+  strip of ground on the player bar with a critter strolling along it, and a
+  sky in the top bar, plus a shimmering progress bar with the season's icon,
+  a pulsing play button and glowing cards. Spotify's newer layout is
+  supported. Run `hyprseasons spicetify` again to install it.
+
 - A settings menu: `hyprseasons menu` (Super+Alt+H) opens a rofi menu to
   tune the running season live: how much falls, fall speed, pile-up rate and
   depth, wind, whether falling bits pass behind windows, and every critter.

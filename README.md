@@ -175,9 +175,25 @@ into its folder.
 
 Each recipe also has a `[spicetify]` palette, so Spotify matches the season:
 frosty Nord blues, rainy periwinkle, pumpkin and mustard, sakura pink, or
-moonlit iris and firefly gold, plus a little seasonal garland above the
-player bar and softer, glowier buttons. With HyDE's Spotify support set up
-(spicetify-cli and its "Sleek" theme), run once:
+moonlit iris and firefly gold. Each season also dresses Spotify up:
+
+| Season | Falling | Garland under the top bar | Player bar | Top bar |
+|---|---|---|---|---|
+| Winter Frost | snowflakes and crystals | icicles under a snow cap, dripping | a snowdrift and a waddling penguin | aurora and stars |
+| Pitter Patter | rain | smiling clouds and raindrops | a rippling puddle and a hopping frog | a rainy haze |
+| Hedgehog Hollow | tumbling leaves | leaf bunting that swings | a leaf pile and a hedgehog | an autumn glow |
+| Sakura Picnic | sakura petals and blossoms | a blossom garland | grass, petals and a duckling | a pink haze |
+| Moonlit Meadow | blinking fireflies, drifting up | twinkling fairy lights | glowing mushrooms in the grass and a fox | twinkling stars |
+
+The progress bar shimmers, and its handle is the season's icon. The play
+button glows and pulses while music plays, the cover art floats, cards lift
+and glow when you point at them, and titles get the season's colours. It's
+all inline SVG and CSS, so it works offline; motion stops if your system asks
+for reduced motion. The art comes from
+[`contrib/spicetify/gen_css.py`](contrib/spicetify/gen_css.py).
+
+With HyDE's Spotify support set up (spicetify-cli and its "Sleek" theme), run
+once (and again after updating hyprseasons):
 
 ```sh
 hyprseasons spicetify
