@@ -213,6 +213,67 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
         text::word("hoo! yip! wish! hi! eek!", 12.0, (1.0, 0.97, 0.98)),
     ));
     out.push(("night folk 2", nf2));
+    use super::beach as bs;
+    let sand = (0.925, 0.827, 0.627);
+    let waters = [(0.56, 0.89, 0.9), (0.28, 0.75, 0.82), (0.11, 0.58, 0.68)];
+    let mut b = vec![
+        ("sand".to_string(), bs::sand_tile(sand)),
+        ("swash".into(), bs::swash(&waters)),
+        ("foam".into(), bs::foam()),
+        ("litter".into(), bs::sand_litter(sand)),
+        ("grain".into(), bs::grain(sand)),
+        ("drop".into(), bs::droplet((0.94, 0.99, 1.0))),
+        ("nest".into(), bs::nest()),
+        ("ball".into(), bs::beach_ball()),
+        ("boat".into(), bs::boat()),
+    ];
+    for st in 0..4 {
+        b.push((
+            format!("castle {st}"),
+            bs::castle(st, st % bs::CASTLE_DECOS, 7),
+        ));
+    }
+    for k in 0..bs::KITE_SCHEMES {
+        b.push((format!("kite {k}"), bs::kite(k)));
+    }
+    b.push(("bow".into(), bs::bow(0)));
+    out.push(("beach", b));
+    let mut bf = vec![];
+    for (i, pose) in ["walk1", "walk2", "rest", "wave1", "up", "snap", "poke"]
+        .iter()
+        .enumerate()
+    {
+        bf.push((format!("crab {pose}"), bs::crab(pose, i % bs::CRAB_SCHEMES)));
+    }
+    for pose in ["walk1", "walk2", "rest", "hide", "peek"] {
+        bf.push((format!("hermit {pose}"), bs::hermit(pose, 1.0)));
+    }
+    for (pose, look) in [
+        ("perch", 0),
+        ("perch", 1),
+        ("blink", 0),
+        ("squawk", 0),
+        ("fly1", 0),
+        ("fly2", 0),
+    ] {
+        bf.push((format!("gull {pose} {look}"), bs::gull(pose, look)));
+    }
+    out.push(("beach folk", bf));
+    let mut bf2 = vec![];
+    for pose in ["walk1", "walk2", "swim1"] {
+        bf2.push((format!("turtle {pose}"), bs::hatchling(pose, 1.0)));
+    }
+    for pose in ["float", "tap", "paws", "spin"] {
+        bf2.push((format!("otter {pose}"), bs::otter(pose)));
+    }
+    for pose in ["rest", "hop1", "hop2", "nap", "roll", "clap1", "clap2"] {
+        bf2.push((format!("seal {pose}"), bs::seal(pose, 1.0)));
+    }
+    bf2.push((
+        "words".into(),
+        text::word("snip! squawk! arf! wheee! hi!", 12.0, (1.0, 0.98, 0.94)),
+    ));
+    out.push(("beach folk 2", bf2));
     out.push((
         "bulldozer",
         vec![

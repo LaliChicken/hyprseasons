@@ -84,7 +84,7 @@ pub struct PileVert {
     pub grad: f32,
     pub col_top: [f32; 4],
     pub col_bot: [f32; 4],
-    /// x: style (0 snow, 1 water, 2 leaves, 3 petals), y: column height, z/w: unused
+    /// x: style (0 snow, 1 water, 2 leaves, 3 petals, 4 sand), y: column height, z/w: unused
     pub style: [f32; 4],
 }
 
@@ -94,6 +94,7 @@ pub enum PileStyle {
     Water,
     Leaves,
     Petals,
+    Sand,
 }
 
 #[derive(Default)]
@@ -103,7 +104,7 @@ pub struct Frame {
     pub piles: Vec<PileVert>,
     /// Drawn after the piles.
     pub front: Vec<Inst>,
-    /// Litter tile for leaves and petal piles.
+    /// Litter tile for leaves, petal and sand piles.
     pub litter: Option<Region>,
 }
 
@@ -176,6 +177,7 @@ impl Frame {
             PileStyle::Water => 1.0,
             PileStyle::Leaves => 2.0,
             PileStyle::Petals => 3.0,
+            PileStyle::Sand => 4.0,
         };
         let bump = |i: usize, h: f32| -> f32 {
             if matches!(style, PileStyle::Leaves | PileStyle::Petals) {

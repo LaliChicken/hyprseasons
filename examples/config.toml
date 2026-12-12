@@ -5,7 +5,7 @@
 # The themes/ folder has a complete, commented config for each season — copy
 # one of those over this file for a nicely tuned starting point.
 
-mode = "snow"              # "snow", "rain", "leaves", "spring", "night" or "off"
+mode = "snow"              # "snow", "rain", "leaves", "spring", "night", "beach" or "off"
 
 # ── shared ──
 density = 1.0              # how much is falling
@@ -73,6 +73,24 @@ footprints = true
 # raccoon = true
 # moths = 2
 # crickets = true
+
+# ── beach ──  (mode = "beach"; sand drifts onto window tops, never the ground)
+# sand_color = "#ecd3a0"
+# spray_color = "#effcff"
+# water_colors = ["#8fe3e6", "#47bfd0", "#1d93ad"]
+# big_wave_interval = [90.0, 200.0]
+# sandcastles = true
+# beach_ball = true
+# sailboat = true
+# kites = true
+# kite_interval = [60.0, 180.0]
+# crabs = 2
+# hermit_crab = true
+# seagull = true
+# turtles = true
+# hatchlings = 3
+# otter = true
+# seal = true
 
 # ── OpenRGB (optional) ──
 [rgb]

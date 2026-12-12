@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A sixth season, a sunny **beach** (`mode = "beach"`), and its HyDE theme
+  **Seaglass Shore** (bright sea glass on Catppuccin Latte, with frosted
+  windows). A strip of sand runs along the bottom with the sea washing up it,
+  and a big wave every few minutes. Sea spray glints on the breeze and gusts
+  of sand drift onto window tops. There are sandcastles to decorate, a beach
+  ball to fling, a sailboat and kites, crabs, a hermit crab, a seagull,
+  turtle hatchlings, a sea otter and a seal pup. OpenRGB gets a rolling sea
+  swell, and Spotify gets its own beach look. All of it is in the settings
+  menu too.
+
 - Fancier Spotify: each season theme now brings its own falling particles
   (snow, rain, leaves, petals, fireflies), a garland under the top bar, a
   strip of ground on the player bar with a critter strolling along it, and a

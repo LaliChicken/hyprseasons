@@ -1,0 +1,49 @@
+# hyprseasons: Seaglass Shore — a sunny day at the beach.
+# Apply changes with `hyprseasons reload`.
+
+mode = "beach"
+
+density = 1.0              # how much sea spray and blown sand
+wind = 18.0                # the sea breeze (negative blows left)
+accumulation_rate = 1.0    # how fast sand drifts onto window tops
+max_pile_window = 14.0     # deepest a drift gets (px); wipe it off with the cursor
+brush_radius = 24.0
+fall_speed = 1.0           # how fast the spray and sand drift by
+fps = 60
+
+sand_color = "#ecd3a0"
+spray_color = "#effcff"
+water_colors = ["#8fe3e6", "#47bfd0", "#1d93ad"]
+
+# A strip of sand runs along the bottom with the sea washing up it.
+big_wave_interval = [90.0, 200.0]  # seconds between big waves (they knock sandcastles down)
+sandcastles = true         # build up over a few minutes; click one to decorate it
+beach_ball = true          # grab it and fling it; it bounces off windows (click to kick it up)
+sailboat = true            # glides along the sea now and then
+kites = true               # flutter across the top of the screen; click one to loop it
+kite_interval = [60.0, 180.0]
+
+crabs = 2                  # scuttle sideways, run from the foam, wave at the cursor; click to make one snap
+hermit_crab = true         # hides in its shell when the cursor comes near
+seagull = true             # perches on a window top and rides along when you drag it; click for a squawk
+turtles = true             # now and then a nest hatches and the babies race for the sea
+hatchlings = 3
+otter = true               # floats on its back cracking a shell; click it to say hi
+seal = true                # a fluffy pup flops about the sand (rest the cursor on it for a tummy rub)
+
+monitors = []              # e.g. ["DP-1"]; empty = all monitors
+placement = "front"        # "behind" draws the beach on the wallpaper only, under your windows
+pass_behind_windows = false  # spray and sand slip behind windows (critters stay on top)
+
+# A sea swell rolling round your PC lighting (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#0a5f78"
+sea_color = "#2fc6d6"
+foam_color = "#f2feff"     # foam on the crests, and a big wave sweeping every strip
+glint_color = "#ffd66b"    # sun glints
+gust_color = "#ffd27a"     # gusts of sand
+fps = 20
+exclude = []
+reverse = []
+extra_servers = []         # e.g. [6743] to also drive an OpenLinkHub (Corsair iCUE LINK) hub

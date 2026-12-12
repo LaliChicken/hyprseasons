@@ -51,6 +51,7 @@ fn falling(m: ModeKind) -> (&'static str, &'static str) {
         ModeKind::Leaves => ("🍂", "Falling leaves"),
         ModeKind::Spring => ("🌸", "Falling petals"),
         ModeKind::Night => ("✦", "Fireflies"),
+        ModeKind::Beach => ("🌊", "Sea spray & sand"),
     }
 }
 
@@ -106,6 +107,18 @@ fn elements(m: ModeKind) -> Vec<Setting> {
             s("night_flowers", "🌼 Moonflowers", Toggle),
             s("firefly_jar", "🫙 Firefly jars", Toggle),
             s("shooting_stars", "🌠 Shooting stars", Toggle),
+        ],
+        ModeKind::Beach => vec![
+            s("crabs", "🦀 Crabs", Count(FEW)),
+            s("hermit_crab", "🐚 Hermit crab", Toggle),
+            s("seagull", "🐦 Seagull", Toggle),
+            s("turtles", "🐢 Turtle hatchlings", Toggle),
+            s("otter", "🦦 Sea otter", Toggle),
+            s("seal", "🦭 Seal pup", Toggle),
+            s("beach_ball", "🏐 Beach ball", Toggle),
+            s("sandcastles", "🏰 Sandcastles", Toggle),
+            s("sailboat", "⛵ Sailboat", Toggle),
+            s("kites", "🪁 Kites", Toggle),
         ],
     }
 }
@@ -183,17 +196,24 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
         ModeKind::Leaves => "🍂 Falling leaves",
         ModeKind::Spring => "🌸 Falling petals",
         ModeKind::Night => "✦ Fireflies",
+        ModeKind::Beach => "🌊 Sea spray & sand",
     };
     let mut v = vec![
         Row::Power,
         Row::Set(s("density", amount_label, Times(AMOUNT))),
     ];
-    if piles {
+    if m == ModeKind::Beach {
+        v.push(Row::Set(s("fall_speed", "⇢ Breeze speed", Times(SPEED))));
+    } else if piles {
         v.push(Row::Set(s("fall_speed", "⇣ Fall speed", Times(SPEED))));
     }
     v.push(Row::Layer);
     if piles {
-        v.push(Row::Header("on windows & the ground"));
+        v.push(Row::Header(if m == ModeKind::Beach {
+            "sand on windows"
+        } else {
+            "on windows & the ground"
+        }));
         v.push(Row::Set(s(
             "accumulation_rate",
             "⛰ Pile-up rate",
@@ -204,11 +224,13 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
             "▔ Deepest on windows",
             Px(PILE),
         )));
-        v.push(Row::Set(s(
-            "max_pile_ground",
-            "▁ Deepest on the ground",
-            Px(PILE),
-        )));
+        if m != ModeKind::Beach {
+            v.push(Row::Set(s(
+                "max_pile_ground",
+                "▁ Deepest on the ground",
+                Px(PILE),
+            )));
+        }
     }
     v.push(Row::Set(s("wind", "🍃 Wind", Num(WIND))));
     v.push(Row::Header("what appears"));
@@ -261,7 +283,7 @@ fn render(r: &Row, cfg: &Value, on: bool, tweaked: &[String], m: ModeKind) -> St
         Row::Set(st) => line(&show(st.ty, &cfg[st.key]), st.label, tw(st.key)),
         Row::Layer => line(
             Layer::of(cfg).short(),
-            &format!("🪟 {} & windows", falling(m).1),
+            &format!("🪟 {} vs windows", falling(m).1),
             tw("placement") || tw("pass_behind_windows"),
         ),
         Row::Clear => line("", "🧹 Clear the piles now", false),
@@ -525,7 +547,7 @@ fn menu_loop() -> Result<()> {
                     })
                     .collect();
                 let cur = Layer::ALL.iter().position(|l| *l == now).unwrap_or(0);
-                match rofi.pick(&format!("🪟 {} & windows", falling(m).1), &lines, cur)? {
+                match rofi.pick(&format!("🪟 {} vs windows", falling(m).1), &lines, cur)? {
                     Some(j) if j < Layer::ALL.len() && Layer::ALL[j] != now => Layer::ALL[j]
                         .settings()
                         .iter()
@@ -561,6 +583,7 @@ mod tests {
             ModeKind::Leaves,
             ModeKind::Spring,
             ModeKind::Night,
+            ModeKind::Beach,
         ] {
             let cfg = serde_json::to_value(crate::config::Config::defaults(m)).unwrap();
             for r in rows(m, true) {

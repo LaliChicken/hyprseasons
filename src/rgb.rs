@@ -5,6 +5,7 @@ use crate::config::{ModeKind, RgbConfig};
 use crate::sim::Event;
 use crate::util::{Rng, rgb};
 use anyhow::{Result, anyhow, bail};
+use std::f32::consts::TAU;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::process::{Child, Command, Stdio};
@@ -269,6 +270,7 @@ enum Fx {
     Leaves,
     Spring,
     Night,
+    Beach,
 }
 
 struct Flake {
@@ -334,6 +336,9 @@ impl ZoneFx {
         if self.fx == Fx::Night {
             return self.fireflies(dt, t, rng);
         }
+        if self.fx == Fx::Beach {
+            return self.swell(dt, t, palette, rng);
+        }
         let mut out = vec![0.0f32; n];
         // leaves and petals are multicoloured and pile up gently
         let leaves = matches!(self.fx, Fx::Leaves | Fx::Spring);
@@ -343,14 +348,14 @@ impl ZoneFx {
                 Fx::Leaves => 0.07,
                 Fx::Spring => 0.09,
                 Fx::Rain => 0.45,
-                Fx::Snow | Fx::Night => 0.12,
+                Fx::Snow | Fx::Night | Fx::Beach => 0.12,
             };
             if rng.chance(dt * wid as f32 * rate) {
                 let speed = match self.fx {
                     Fx::Leaves => rng.range(1.0, 2.0),
                     Fx::Spring => rng.range(0.8, 1.6),
                     Fx::Rain => rng.range(8.0, 13.0),
-                    Fx::Snow | Fx::Night => rng.range(2.0, 4.0),
+                    Fx::Snow | Fx::Night | Fx::Beach => rng.range(2.0, 4.0),
                 };
                 let color = rng.below(palette.len().max(1));
                 self.flakes.push(Flake {
@@ -446,7 +451,7 @@ impl ZoneFx {
                     n as f32 / 0.4,
                     0.5,
                 ),
-                Fx::Snow | Fx::Night => (
+                Fx::Snow | Fx::Night | Fx::Beach => (
                     (n as f32 * 0.05).max(0.6),
                     n as f32 / 3.5,
                     n as f32 / 1.8,
@@ -587,6 +592,83 @@ impl ZoneFx {
             out.reverse();
         }
         self.colors = None;
+        out
+    }
+}
+
+impl ZoneFx {
+    /// Coastal summer: a slow sea swell rolls along the LEDs, white foam
+    /// riding its crests, with the odd golden sun glint. `palette` is
+    /// [sea, foam, glint].
+    fn swell(&mut self, dt: f32, t: f32, palette: &[[f32; 3]], rng: &mut Rng) -> Vec<f32> {
+        let n = self.n;
+        let pick = |i: usize| palette.get(i).copied().unwrap_or([1.0; 3]);
+        let (sea, foam, glint) = (pick(0), pick(1), pick(2));
+        let mut out = vec![0.0f32; n];
+        let mut cols = vec![sea; n];
+        if n < 4 {
+            // single LEDs breathe in sea colours
+            for k in 0..n {
+                let b = (t * 0.6 + self.phase[k]).sin() * 0.5 + 0.5;
+                out[k] = 0.35 + 0.45 * b;
+                let c = b.powi(6);
+                for ch in 0..3 {
+                    cols[k][ch] = sea[ch] + (foam[ch] - sea[ch]) * c;
+                }
+            }
+            self.colors = Some(cols);
+            return out;
+        }
+        // where each LED sits along the swell
+        let pos: Vec<(usize, f32)> = match &self.matrix {
+            Some((hgt, wid, mp)) => mp
+                .iter()
+                .enumerate()
+                .filter(|&(_, &led)| (led as usize) < n)
+                .map(|(k, &led)| {
+                    let (x, y) = (k % wid, k / wid);
+                    (
+                        led as usize,
+                        x as f32 / *wid as f32 + y as f32 / (*hgt).max(1) as f32 * 0.15,
+                    )
+                })
+                .collect(),
+            None => (0..n)
+                .map(|k| {
+                    let k2 = if self.reverse { n - 1 - k } else { k };
+                    (k2, k as f32 / n as f32)
+                })
+                .collect(),
+        };
+        for tw in self.tw.iter_mut() {
+            if rng.chance(dt * 0.08) {
+                *tw = 1.0;
+            }
+            *tw *= 1.0 - 2.5 * dt;
+        }
+        for (led, u) in pos {
+            let s = (TAU * (u * 1.3 - t * 0.16) + 0.6 * (TAU * (u * 2.7 + t * 0.07)).sin()).sin()
+                * 0.5
+                + 0.5;
+            let crest = ((s - 0.82) / 0.18).clamp(0.0, 1.0).powi(2);
+            let mut level = 0.3 + 0.5 * s;
+            let mut c = [0.0; 3];
+            for ch in 0..3 {
+                c[ch] = sea[ch] + (foam[ch] - sea[ch]) * crest;
+            }
+            let g = self.tw[led];
+            if g > crest {
+                level = level.max(g);
+                for ch in 0..3 {
+                    c[ch] = c[ch] + (glint[ch] - c[ch]) * g;
+                }
+            }
+            if level > out[led] {
+                out[led] = level.clamp(0.0, 1.0);
+                cols[led] = c;
+            }
+        }
+        self.colors = Some(cols);
         out
     }
 }
@@ -777,6 +859,7 @@ impl Worker {
             ModeKind::Leaves => Fx::Leaves,
             ModeKind::Spring => Fx::Spring,
             ModeKind::Night => Fx::Night,
+            ModeKind::Beach => Fx::Beach,
         };
         let base = rgb(&self.cfg.color);
         let accent = rgb(match self.mode {
@@ -789,16 +872,23 @@ impl Worker {
                 .first()
                 .unwrap_or(&self.cfg.snow_color),
             ModeKind::Night => &self.cfg.firefly_color,
+            ModeKind::Beach => &self.cfg.sea_color,
         });
         let flash_col = rgb(&self.cfg.flash_color);
         let gust_col = rgb(&self.cfg.gust_color);
         let palette: Vec<[f32; 3]> = match self.mode {
             ModeKind::Leaves => self.cfg.leaf_colors.iter().map(|x| rgb(x)).collect(),
             ModeKind::Spring => self.cfg.petal_colors.iter().map(|x| rgb(x)).collect(),
+            ModeKind::Beach => vec![
+                accent,
+                rgb(&self.cfg.foam_color),
+                rgb(&self.cfg.glint_color),
+            ],
             _ => vec![accent],
         };
         let shower_col = rgb(&self.cfg.shower_color);
         let star_col = rgb(&self.cfg.star_color);
+        let foam_col = rgb(&self.cfg.foam_color);
         let mut rng = Rng::from_time();
         let port = self.port;
         let setup = |c: &mut Client,
@@ -836,6 +926,7 @@ impl Worker {
         let (mut flash, mut bolt_at, mut gust_at) = (0.0f32, None::<Instant>, None::<Instant>);
         let (mut shower_at, mut shower_len) = (None::<Instant>, 1.0f32);
         let mut star_at = None::<Instant>;
+        let mut wave_at = None::<Instant>;
         let wall0 = crate::wall_clock();
         loop {
             match self
@@ -852,6 +943,7 @@ impl Worker {
                         shower_len = len;
                     }
                     Event::ShootingStar => star_at = Some(Instant::now()),
+                    Event::BigWave => wave_at = Some(Instant::now()),
                 },
                 Err(_) => {}
             }
@@ -870,6 +962,7 @@ impl Worker {
                         shower_len = len;
                     }
                     Ok(Msg::Event(Event::ShootingStar)) => star_at = Some(Instant::now()),
+                    Ok(Msg::Event(Event::BigWave)) => wave_at = Some(Instant::now()),
                     Err(TryRecvError::Empty) => break,
                 }
             }
@@ -899,6 +992,7 @@ impl Worker {
             });
             let gage = gust_at.map_or(9.0, |g| (now - g).as_secs_f32());
             let sage = star_at.map_or(9.0, |g| (now - g).as_secs_f32());
+            let wage = wave_at.map_or(9.0, |g| (now - g).as_secs_f32());
             let shower = shower_at.map_or(0.0, |g| {
                 let a = (now - g).as_secs_f32();
                 if a < shower_len {
@@ -909,7 +1003,7 @@ impl Worker {
             });
             for dev in &mut devs {
                 let slow = matches!(dev.d.kind, 0..=2); // motherboard, DRAM, GPU over i2c
-                if now < dev.next && bolt < 0.01 && gage >= 1.0 && sage >= 0.8 {
+                if now < dev.next && bolt < 0.01 && gage >= 1.0 && sage >= 0.8 && wage >= 2.0 {
                     continue;
                 }
                 let ddt = if slow { dt * 3.0 } else { dt };
@@ -967,6 +1061,16 @@ impl Worker {
                             if streak > i {
                                 i = streak;
                                 a = star_col;
+                            }
+                        }
+                        if wage < 2.0 {
+                            // a big wave: one bright crest of foam sweeps down every strip
+                            let pos = k as f32 / n.max(1) as f32;
+                            let crest =
+                                (-((pos - wage / 1.5) / 0.09).powi(2)).exp() * (1.0 - wage / 2.0);
+                            if crest > i {
+                                i = crest;
+                                a = foam_col;
                             }
                         }
                         let mut c = [0.0f32; 3];
@@ -1082,7 +1186,14 @@ mod tests {
             start: 2,
             matrix: None,
         };
-        for fx in [Fx::Snow, Fx::Rain, Fx::Leaves, Fx::Spring, Fx::Night] {
+        for fx in [
+            Fx::Snow,
+            Fx::Rain,
+            Fx::Leaves,
+            Fx::Spring,
+            Fx::Night,
+            Fx::Beach,
+        ] {
             let mut a = ZoneFx::new(&kb, false, fx, true, &mut rng);
             let mut b = ZoneFx::new(&strip, false, fx, true, &mut rng);
             let mut c = ZoneFx::new(&one, false, fx, true, &mut rng);

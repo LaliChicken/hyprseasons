@@ -214,6 +214,27 @@ def fireflies(size, n, near):
     return svg(size, size, body, defs)
 
 
+def spray(size, n, near):
+    """Sea-spray glints twinkling on the breeze, and the odd blown sand grain."""
+    body = ""
+    for (x, y) in spread(n, size, size):
+        if R.random() < 0.35:
+            r = R.uniform(1.2, 2.0) if near else R.uniform(0.7, 1.2)
+            body += (f"<circle cx='{x:.0f}' cy='{y:.0f}' r='{r:.1f}' fill='%23c99a5b' "
+                     f"opacity='{R.uniform(0.6, 0.9):.2f}'/>")
+            continue
+        s = R.uniform(4, 6.5) if near else R.uniform(2.4, 3.6)
+        # turquoise, so they show on the light sea-glass palette
+        c = R.choice(["%2304a5e5", "%2320b2c2", "%2347bfd0"])
+        body += (f"<g transform='translate({x:.0f} {y:.0f})'>"
+                 f"<circle r='{s * 1.4:.1f}' fill='{c}' opacity='.14'/>"
+                 f"<path d='M0 {-s:.1f}L{s * .22:.2f} 0L0 {s:.1f}L{-s * .22:.2f} 0Z"
+                 f"M{-s:.1f} 0L0 {s * .22:.2f}L{s:.1f} 0L0 {-s * .22:.2f}Z' fill='{c}'>"
+                 f"{blink(R.uniform(2, 4.5), .15, 1)}</path>"
+                 f"{sway(R.uniform(4, 10), R.uniform(3, 6))}</g>")
+    return svg(size, size, body)
+
+
 # ───────────── garlands (hang under the top bar) ─────────────
 
 def garland_winter():
@@ -331,6 +352,31 @@ def garland_night():
     return svg(w, h, body), h
 
 
+def garland_beach():
+    w, h = 220, 34
+    body = sag_string(w, 6, 3, "%23c79b6a", 1.2)
+    flags = ["%2304a5e5", "%23fe7a5c", "%23f9d56e", "%23ffffff", "%2340c9c0"]
+    ts = [0.06, 0.2, 0.34, 0.48, 0.62, 0.76, 0.9]
+    for k, t in enumerate(ts):
+        x, y = on_string(w, 6, 3, t)
+        c = flags[k % len(flags)]
+        swing = R.uniform(4, 9)
+        if k == 3:
+            # a little scallop shell charm
+            body += (f"<g transform='translate({x:.1f} {y:.1f})'><g>"
+                     f"<path d='M0 0v3' stroke='%23c79b6a' stroke-width='.8'/>"
+                     f"<path d='M-5 9a5 5 0 0 1 10 0L0 12Z' fill='%23ffc9be'/>"
+                     f"<path d='M0 12L-3 5.5M0 12L0 4M0 12L3 5.5' stroke='%23e8958a' stroke-width='.7'/>"
+                     f"<animateTransform attributeName='transform' type='rotate' values='{-swing:.0f};{swing:.0f};{-swing:.0f}' "
+                     f"dur='{R.uniform(3, 5):.1f}s' begin='{R.uniform(-5, 0):.1f}s' repeatCount='indefinite'/></g></g>")
+            continue
+        body += (f"<g transform='translate({x:.1f} {y:.1f})'><g>"
+                 f"<path d='M-5 0H5L0 12Z' fill='{c}' stroke='%23000' stroke-opacity='.12' stroke-width='.6'/>"
+                 f"<animateTransform attributeName='transform' type='rotate' values='{-swing:.0f};{swing:.0f};{-swing:.0f}' "
+                 f"dur='{R.uniform(2.5, 4):.1f}s' begin='{R.uniform(-4, 0):.1f}s' repeatCount='indefinite'/></g></g>")
+    return svg(w, h, body), h
+
+
 # ───────────── ground strips (on top of the player bar) ─────────────
 
 def drift_winter():
@@ -412,6 +458,36 @@ def drift_night():
     return svg(w, h, body), h
 
 
+def drift_beach():
+    w, h = 300, 16
+    # sand with a soft wavy top, the sea washing in along the bottom
+    d = "M0 6"
+    x = 0
+    while x < w:
+        nx = min(w, x + R.uniform(40, 80))
+        d += f"Q{(x + nx) / 2:.0f} {R.uniform(3, 5):.0f} {nx:.0f} 6"
+        x = nx
+    d += f"V{h}H0Z"
+    body = f"<path d='{d}' fill='url(%23sd)'/>"
+    for _ in range(14):
+        body += (f"<circle cx='{R.uniform(4, w - 4):.0f}' cy='{R.uniform(7, 11):.1f}' r='.6' "
+                 f"fill='%23a37e4f' opacity='.6'/>")
+    body += ("<g transform='translate(70 9)'><path d='M-3 2a3 3 0 0 1 6 0L0 4Z' fill='%23ffc9be'/></g>"
+             "<g transform='translate(220 10) rotate(15)'>"
+             "<path d='M0-3.2L.9-1 3.1-1 1.4.4 2 2.7 0 1.4-2 2.7-1.4.4-3.1-1-.9-1Z' fill='%23ff9a6a'/></g>")
+    wave = ""
+    x = 0
+    while x < w:
+        wave += f"Q{x + 15:.0f} 9 {x + 30:.0f} 12"
+        x += 30
+    body += (f"<g><path d='M0 12{wave}V{h}H0Z' fill='%2347bfd0' opacity='.85'/>"
+             f"<path d='M0 12{wave}' stroke='%23ffffff' stroke-width='1.4' fill='none' opacity='.9'/>"
+             f"<animateTransform attributeName='transform' type='translate' values='0 1;0 -2;0 1' dur='5s' repeatCount='indefinite'/></g>")
+    defs = ("<linearGradient id='sd' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23f6e2b8'/>"
+            "<stop offset='1' stop-color='%23e2bf85'/></linearGradient>")
+    return svg(w, h, body, defs), h
+
+
 # ───────────── skies for the top bar ─────────────
 
 def sky_night():
@@ -428,6 +504,20 @@ def sky_winter():
     body = ""
     for (x, y) in spread(8, w, h, margin=4):
         body += f"<circle cx='{x:.0f}' cy='{y:.0f}' r='{R.uniform(.6, 1.2):.1f}' fill='%23ffffff'>{blink(R.uniform(3, 6), .2, .9)}</circle>"
+    return svg(w, h, body)
+
+
+def sky_beach():
+    w, h = 420, 64
+    body = ""
+    for (cx, cy) in [(60, 22), (250, 40), (360, 16)]:
+        s = R.uniform(0.7, 1.1)
+        body += (f"<g transform='translate({cx} {cy}) scale({s:.2f})' opacity='.7'>"
+                 f"<path d='M-14 4a6 6 0 0 1 3-10a9 9 0 0 1 16-2a7 7 0 0 1 10 6a4 4 0 0 1-1 8H-11a4 4 0 0 1-3-2Z' fill='%23ffffff'/>"
+                 f"{sway(R.uniform(10, 20), R.uniform(14, 22))}</g>")
+    for (gx, gy) in [(150, 18), (166, 26)]:
+        body += (f"<path d='M{gx - 5} {gy}q2.5-3 5 0q2.5-3 5 0' stroke='%235c6f82' stroke-width='1.1' fill='none'>"
+                 f"<animateTransform attributeName='transform' type='translate' values='0 0;8 -3;0 0' dur='{R.uniform(6, 9):.1f}s' repeatCount='indefinite'/></path>")
     return svg(w, h, body)
 
 
@@ -465,6 +555,19 @@ SEASONS = [
          critter="🦊", gait="hs-trot", icon="✦", thumb="⭐",
          sky="var(--hs-sky-art), linear-gradient(180deg, rgba(49,116,143,.18), rgba(196,167,231,.08))",
          sky_art=sky_night()),
+    dict(n=6, name="beach",
+         far=spray(380, 14, False), far_size=380, far_dur="38s", far_dx="380px", far_dy="0px",
+         near=spray(680, 8, True), near_size=680, near_dur="24s", near_dx="680px", near_dy="0px",
+         garland=garland_beach(), ground=drift_beach(),
+         critter="🦀", gait="hs-waddle", icon="🐚", thumb="🐚",
+         sky="var(--hs-sky-art), linear-gradient(180deg, rgba(4,165,229,.16), rgba(143,227,230,.05))",
+         sky_art=sky_beach(),
+         # a light palette: Spotify's home header fades from black, which shows
+         # as a dark band; tint it with sea glass instead
+         extra="""  .main-view-container div[style*="background-color"]:has(+ [data-testid="home-ads-container"]) {
+    background-color: transparent !important;
+    background-image: linear-gradient(180deg, rgba(var(--spice-rgb-button), .16), rgba(var(--spice-rgb-main), 0)) !important;
+  }"""),
 ]
 
 
@@ -474,6 +577,9 @@ def season_block(s):
     # night: fireflies rise instead of falling
     dy_far = f"-{s['far_size']}px" if s["name"] == "night" else f"{s['far_size']}px"
     dy_near = f"-{s['near_size']}px" if s["name"] == "night" else f"{s['near_size']}px"
+    # the beach's spray drifts sideways on the breeze
+    dy_far = s.get("far_dy", dy_far)
+    dy_near = s.get("near_dy", dy_near)
     lines = [
         f"/* ── {s['name']} ── */",
         f"@container style(--spice-season: #00000{s['n']}) {{",
@@ -504,7 +610,10 @@ def season_block(s):
     if s.get("sky_size"):
         lines.append(f"    --hs-sky-size: {s['sky_size']};")
         lines.append(f"    --hs-sky-anim: {s['sky_anim']};")
-    lines += ["  }", "}", ""]
+    lines.append("  }")
+    if s.get("extra"):
+        lines.append(s["extra"])
+    lines += ["}", ""]
     return "\n".join(lines)
 
 
@@ -512,7 +621,8 @@ HEAD = """/*
  * hyprseasons: seasonal Spotify, added after HyDE's Sleek CSS.
  *
  * Each season theme's palette sets a `season` colour (#000001 winter,
- * #000002 rain, #000003 autumn, #000004 spring, #000005 summer night); any
+ * #000002 rain, #000003 autumn, #000004 spring, #000005 summer night,
+ * #000006 summer beach); any
  * other HyDE theme sets #000000 and gets plain Sleek. CSS style queries pick
  * the season's art (below) and set --hs: 1, which switches on the shared
  * rules at the end. Everything is drawn with inline SVG and CSS, so it works

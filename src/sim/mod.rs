@@ -2,6 +2,8 @@
 //! and dispatch to the active weather mode. Independent of Wayland so it can be
 //! tested headless.
 
+pub mod beach;
+pub mod beachfolk;
 pub mod core;
 pub mod dozer;
 pub mod kinds;
@@ -31,6 +33,8 @@ pub enum Event {
     Shower(f32),
     /// A summer-night shooting star is crossing the screen.
     ShootingStar,
+    /// A big wave is rolling up the beach.
+    BigWave,
 }
 
 pub enum ModeSim {
@@ -39,6 +43,7 @@ pub enum ModeSim {
     Leaves(leaves::LeavesSim),
     Spring(spring::SpringSim),
     Night(night::NightSim),
+    Beach(beach::BeachSim),
 }
 
 pub enum ModeCtl {
@@ -47,6 +52,7 @@ pub enum ModeCtl {
     Leaves(leaves::LeavesCtl),
     Spring(spring::SpringCtl),
     Night(night::NightCtl),
+    Beach(beach::BeachCtl),
 }
 
 impl ModeSim {
@@ -55,7 +61,7 @@ impl ModeSim {
         match self {
             ModeSim::Leaves(s) => s.shaken(w, spots),
             ModeSim::Spring(s) => s.shaken(w, spots),
-            ModeSim::Snow(_) | ModeSim::Rain(_) => w.shaken_debris(spots),
+            ModeSim::Snow(_) | ModeSim::Rain(_) | ModeSim::Beach(_) => w.shaken_debris(spots),
             ModeSim::Night(_) => {} // nothing piles up at night
         }
     }
@@ -102,6 +108,7 @@ impl Engine {
             ModeKind::Leaves => ModeCtl::Leaves(leaves::LeavesCtl::new(&cfg)),
             ModeKind::Spring => ModeCtl::Spring(spring::SpringCtl::new(&cfg)),
             ModeKind::Night => ModeCtl::Night(night::NightCtl::new(&cfg)),
+            ModeKind::Beach => ModeCtl::Beach(beach::BeachCtl::new(&cfg)),
         };
         Engine {
             wind: cfg.wind,
@@ -194,6 +201,7 @@ impl Engine {
             ModeKind::Leaves => ModeSim::Leaves(leaves::LeavesSim::new(&mut world, &self.cfg)),
             ModeKind::Spring => ModeSim::Spring(spring::SpringSim::new(&mut world, &self.cfg)),
             ModeKind::Night => ModeSim::Night(night::NightSim::new(&mut world, &self.cfg)),
+            ModeKind::Beach => ModeSim::Beach(beach::BeachSim::new(&mut world, &self.cfg)),
         };
         self.monitors.push(Monitor {
             name: name.to_string(),
@@ -389,7 +397,7 @@ impl Engine {
                             ModeCtl::Snow(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Leaves(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Spring(c) => c.on_wiped(now, mi, got),
-                            ModeCtl::Rain(_) | ModeCtl::Night(_) => {}
+                            ModeCtl::Rain(_) | ModeCtl::Night(_) | ModeCtl::Beach(_) => {}
                         }
                     }
                 }
@@ -401,6 +409,7 @@ impl Engine {
                 ModeSim::Leaves(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Spring(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Night(s) => s.step(w, cfg, dt, tf, self.wind, now),
+                ModeSim::Beach(s) => s.step(w, cfg, dt, tf, self.wind, now),
             }
             let spilled = dozer::step(w, now, dt);
             if !spilled.is_empty() {
@@ -422,6 +431,9 @@ impl Engine {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
             ModeCtl::Night(c) => {
+                c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
+            }
+            ModeCtl::Beach(c) => {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
         }
@@ -446,6 +458,7 @@ impl Engine {
             ModeSim::Leaves(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Spring(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Night(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
+            ModeSim::Beach(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
         dozer::emit(&m.world, sprites, &mut m.frame, now);
     }
@@ -592,6 +605,7 @@ impl Engine {
             ModeSim::Leaves(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Spring(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Night(s) => s.on_click(&mut m.world, id, now),
+            ModeSim::Beach(s) => s.on_click(&mut m.world, id, now),
         }
     }
 

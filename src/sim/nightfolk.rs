@@ -20,7 +20,7 @@ const BAT_FLY_EXT: [f32; 4] = [-20.0, -12.0, 40.0, 24.0];
 const BAT_HANG_EXT: [f32; 4] = [-10.0, 0.0, 20.0, 28.0];
 
 /// A window top an owl could sit on: (address, x along it).
-fn perch_spot(w: &mut World, not: Option<&str>) -> Option<(String, f32)> {
+pub(super) fn perch_spot(w: &mut World, not: Option<&str>) -> Option<(String, f32)> {
     let ok: Vec<_> = w
         .wins
         .iter()
@@ -174,7 +174,7 @@ impl NightSim {
             let mut b = std::mem::replace(&mut w.bodies[i], Body::placeholder());
             let mut kind = std::mem::replace(&mut b.kind, Kind::Empty);
             match &mut kind {
-                Kind::Owl(o) => update_owl(&mut b, o, w, now, dt),
+                Kind::Owl(o) => update_owl(&mut b, o, w, now, dt, 0.0),
                 Kind::Fox(f) => update_fox(&mut b, f, w, &low, now, dt),
                 Kind::Bat(bt) => update_bat(&mut b, bt, w, now, dt),
                 Kind::Raccoon(r) => update_coon(&mut b, r, w, now, dt),
@@ -487,16 +487,21 @@ impl NightSim {
 
 // ───────────── owl ─────────────
 
-fn owl_fly(b: &mut Body, o: &mut Owl, w: &mut World, now: f64) {
+/// Take off for another window top (or, `ground` of the time, the ground).
+fn owl_fly(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, ground: f32) {
     let current = match &b.support {
         Some(Support::Win(a, _)) => Some(a.clone()),
         _ => o.dest.as_ref().map(|d| d.0.clone()),
     };
-    o.dest = perch_spot(w, current.as_deref()).or_else(|| perch_spot(w, None));
+    o.dest = if ground > 0.0 && w.rng.chance(ground) {
+        None
+    } else {
+        perch_spot(w, current.as_deref()).or_else(|| perch_spot(w, None))
+    };
     o.dest_x = w.rng.range(80.0, w.w - 80.0);
     o.from = (b.x, b.y);
     o.fly_t = 0.0;
-    let to = owl_dest(w, o).unwrap_or((o.dest_x, w.h - FLOOR));
+    let to = owl_dest(w, o).unwrap_or((o.dest_x, w.h - w.floor));
     o.fly_len = (dist(o.from, to) / 240.0).clamp(0.9, 3.0);
     o.state = OwlState::Fly;
     o.next_move = now + w.rng.range(80.0, 170.0) as f64;
@@ -511,11 +516,12 @@ fn owl_dest(w: &World, o: &Owl) -> Option<(f32, f32)> {
             let win = w.win(a)?;
             Some((win.left + dx, win.base))
         }
-        None => Some((o.dest_x, w.h - FLOOR)),
+        None => Some((o.dest_x, w.h - w.floor)),
     }
 }
 
-fn update_owl(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, dt: f32) {
+/// The owl (and the beach's seagull, which perches the same way).
+pub(super) fn update_owl(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, dt: f32, ground: f32) {
     o.ruffle = (o.ruffle - dt * 1.2).max(0.0);
     if b.dragging {
         o.state = OwlState::Perch;
@@ -550,7 +556,7 @@ fn update_owl(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, dt: f32) {
                 Some(p) => p,
                 None => {
                     // that window went away mid-flight: pick another spot
-                    owl_fly(b, o, w, now);
+                    owl_fly(b, o, w, now, ground);
                     return;
                 }
             };
@@ -571,7 +577,7 @@ fn update_owl(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, dt: f32) {
         }
         OwlState::Perch => {
             if b.support.is_none() {
-                owl_fly(b, o, w, now); // its window closed under it
+                owl_fly(b, o, w, now, ground); // its window closed under it
                 return;
             }
             if b.hidden {
@@ -580,7 +586,7 @@ fn update_owl(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, dt: f32) {
                 if now - since > 0.6 {
                     o.hidden_since = None;
                     b.y = -20.0;
-                    owl_fly(b, o, w, now);
+                    owl_fly(b, o, w, now, ground);
                 }
                 return;
             }
@@ -589,12 +595,12 @@ fn update_owl(b: &mut Body, o: &mut Owl, w: &mut World, now: f64, dt: f32) {
                 && dist(l, (b.x, b.y)) > 60.0
             {
                 o.ruffle = 1.0;
-                owl_fly(b, o, w, now); // its window was flung
+                owl_fly(b, o, w, now, ground); // its window was flung
                 return;
             }
             o.last = Some((b.x, b.y));
             if now > o.next_move {
-                owl_fly(b, o, w, now);
+                owl_fly(b, o, w, now, ground);
             }
         }
     }

@@ -86,6 +86,24 @@ moths = 2
 crickets = true
 night_flowers = true
 
+# beach (coastal summer)
+sand_color = "#ecd3a0"
+spray_color = "#effcff"
+water_colors = ["#8fe3e6", "#47bfd0", "#1d93ad"]
+crabs = 2
+hermit_crab = true
+seagull = true
+turtles = true
+hatchlings = 3
+otter = true
+seal = true
+beach_ball = true
+sandcastles = true
+sailboat = true
+kites = true
+kite_interval = [60.0, 180.0]
+big_wave_interval = [90.0, 200.0]
+
 [rgb]
 enabled = false
 fps = 20
@@ -105,6 +123,9 @@ petal_colors = ["#ffb7c9", "#ff8fb1", "#fff0f5", "#ffc8dd"]
 shower_color = "#a8d8ff"
 firefly_color = "#d8ff5a"
 star_color = "#f4f0ff"
+sea_color = "#2fc6d6"
+foam_color = "#f2feff"
+glint_color = "#ffd66b"
 "##;
 
 const RAIN: &str = r##"
@@ -143,6 +164,16 @@ brush_radius = 26.0
 color = "#1b1838"
 "##;
 
+const BEACH: &str = r##"
+wind = 18.0
+max_pile_window = 14.0
+max_pile_ground = 0.0
+brush_radius = 24.0
+[rgb]
+color = "#0a5f78"
+gust_color = "#ffd27a"
+"##;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModeKind {
     Snow,
@@ -150,6 +181,7 @@ pub enum ModeKind {
     Leaves,
     Spring,
     Night,
+    Beach,
 }
 
 impl ModeKind {
@@ -162,6 +194,7 @@ impl ModeKind {
             "night" | "summer-night" | "summer_night" | "fireflies" | "firefly" => {
                 Some(ModeKind::Night)
             }
+            "beach" | "coast" | "coastal" | "seaside" | "summer" | "shore" => Some(ModeKind::Beach),
             _ => None,
         }
     }
@@ -173,6 +206,7 @@ impl ModeKind {
             ModeKind::Leaves => "leaves",
             ModeKind::Spring => "spring",
             ModeKind::Night => "night",
+            ModeKind::Beach => "beach",
         }
     }
 }
@@ -197,6 +231,9 @@ pub struct RgbConfig {
     pub shower_color: String,
     pub firefly_color: String,
     pub star_color: String,
+    pub sea_color: String,
+    pub foam_color: String,
+    pub glint_color: String,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -278,6 +315,23 @@ pub struct Config {
     pub moths: u32,
     pub crickets: bool,
     pub night_flowers: bool,
+    // beach
+    pub sand_color: String,
+    pub spray_color: String,
+    pub water_colors: Vec<String>,
+    pub crabs: u32,
+    pub hermit_crab: bool,
+    pub seagull: bool,
+    pub turtles: bool,
+    pub hatchlings: u32,
+    pub otter: bool,
+    pub seal: bool,
+    pub beach_ball: bool,
+    pub sandcastles: bool,
+    pub sailboat: bool,
+    pub kites: bool,
+    pub kite_interval: [f32; 2],
+    pub big_wave_interval: [f32; 2],
     pub rgb: RgbConfig,
 }
 
@@ -336,6 +390,7 @@ impl Config {
             ModeKind::Leaves => LEAVES,
             ModeKind::Spring => SPRING,
             ModeKind::Night => NIGHT,
+            ModeKind::Beach => BEACH,
         };
         merge(
             &mut t,
@@ -430,6 +485,8 @@ fn normalise(v: toml::Value) -> toml::Value {
         "ducklings",
         "bats",
         "moths",
+        "crabs",
+        "hatchlings",
         "extra_servers",
     ];
     fn walk(key: &str, v: toml::Value) -> toml::Value {
@@ -474,6 +531,12 @@ mod tests {
         assert_eq!(n.bats, 2);
         assert_eq!(n.rgb.color, "#1b1838");
         assert_eq!(ModeKind::parse("fireflies"), Some(ModeKind::Night));
+        let b = Config::defaults(ModeKind::Beach);
+        assert_eq!(b.max_pile_ground, 0.0);
+        assert_eq!(b.crabs, 2);
+        assert_eq!(b.rgb.color, "#0a5f78");
+        assert_eq!(ModeKind::parse("Coastal"), Some(ModeKind::Beach));
+        assert_eq!(ModeKind::parse("summer"), Some(ModeKind::Beach));
         assert!(Config::from_str("placement = \"Behind\"").unwrap().behind());
     }
 

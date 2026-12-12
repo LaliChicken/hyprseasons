@@ -1,5 +1,7 @@
 //! The kinds of bodies and their per-kind state. Behaviour lives in each mode.
 
+use super::core::BodyId;
+
 #[derive(Clone, Debug)]
 pub enum Kind {
     /// Placeholder while a body is being updated in place.
@@ -28,6 +30,15 @@ pub enum Kind {
     Cricket(Cricket),
     Jar(Jar),
     Star(Star),
+    Crab(Crab),
+    Hermit(Hermit),
+    Gull(Owl),
+    Hatchling(Hatchling),
+    Otter(Otter),
+    Seal(Seal),
+    BeachBall(BeachBall),
+    Castle(Castle),
+    Kite(Kite),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -377,4 +388,122 @@ pub struct Star {
     pub vy: f32,
     pub born: f64,
     pub life: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CrabState {
+    Scuttle,
+    Rest,
+    /// Running from the foam, claws up.
+    Flee,
+    /// Clicked: a hop and a snap.
+    Snap,
+    /// Poking at a sandcastle.
+    Poke,
+}
+
+#[derive(Clone, Debug)]
+pub struct Crab {
+    pub scheme: usize,
+    pub state: CrabState,
+    pub facing: f32,
+    pub until: f64,
+    pub phase: f32,
+    /// Waving its claws at a nearby cursor.
+    pub wave: bool,
+    pub castle: Option<BodyId>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HermitState {
+    Walk,
+    Rest,
+    /// Tucked into its shell.
+    Hide,
+    /// Just the eyes, checking it's safe.
+    Peek,
+    /// Tucked in and rolling (clicked, or tumbled by a big wave).
+    Roll,
+}
+
+#[derive(Clone, Debug)]
+pub struct Hermit {
+    pub state: HermitState,
+    pub facing: f32,
+    pub until: f64,
+    pub rot: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HatchState {
+    Waddle,
+    Pause,
+    Swim,
+}
+
+#[derive(Clone, Debug)]
+pub struct Hatchling {
+    pub state: HatchState,
+    pub facing: f32,
+    pub speed: f32,
+    pub phase: f32,
+    pub until: f64,
+    pub born: f64,
+    /// When it reached the water.
+    pub swim_at: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Otter {
+    pub home: f32,
+    pub phase: f32,
+    pub facing: f32,
+    /// Clicked: a spin, then paws up.
+    pub spin_at: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SealState {
+    Flop,
+    Rest,
+    Nap,
+    /// Rolled over for a tummy rub.
+    Roll,
+    Clap,
+}
+
+#[derive(Clone, Debug)]
+pub struct Seal {
+    pub state: SealState,
+    pub facing: f32,
+    pub until: f64,
+    pub awake_since: f64,
+    pub hop: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct BeachBall {
+    pub rot: f32,
+    pub spin: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Castle {
+    /// 0 a mound .. 3 towers with a flag.
+    pub stage: f32,
+    pub deco: usize,
+    pub crumble: Option<f64>,
+    /// Hidden until then while a new one is being started.
+    pub regrow_at: f64,
+    pub seed: u64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Kite {
+    pub scheme: usize,
+    pub vx: f32,
+    pub base_y: f32,
+    pub phase: f32,
+    pub loop_at: f64,
+    pub loop_from: (f32, f32),
 }

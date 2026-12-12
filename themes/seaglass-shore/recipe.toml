@@ -1,0 +1,57 @@
+# Built by: hyprseasons make-theme themes/seaglass-shore
+name = "Seaglass Shore"
+base = "Catppuccin Latte"      # colours, GTK theme, icons and cursor come from here
+
+# hypr.theme settings. "block:key" adds the key to that block if the base
+# theme doesn't have it yet.
+set = [
+  ["col.active_border", "rgba(04a5e5ff) rgba(fe640bff) 45deg # turquoise to coral"],
+  ["col.inactive_border", "rgba(17929988) rgba(df8e1d88) 45deg"],
+  ["col.border_active", "rgba(04a5e5ff) rgba(fe640bff) 45deg"],
+  ["col.border_inactive", "rgba(17929988) rgba(df8e1d88) 45deg"],
+  ["col.border_locked_active", "rgba(04a5e5ff) rgba(fe640bff) 45deg"],
+  ["col.border_locked_inactive", "rgba(17929988) rgba(df8e1d88) 45deg"],
+  # sea glass: bright, frosted windows
+  ["decoration:active_opacity", "0.88"],
+  ["decoration:inactive_opacity", "0.80"],
+  ["decoration:blur:size", "7"],
+  ["decoration:blur:passes", "3"],
+  ["decoration:blur:vibrancy", "0.2"],
+  ["decoration:blur:noise", "0.015"],
+  ["decoration:blur:brightness", "1.0"],
+]
+
+# Wallpapers copied from other HyDE themes if you have them ("Theme/file").
+# The first one found becomes the default.
+wallpapers = [
+  "Pixel Dream/clouds.png",
+  "Catppuccin Mocha/evening_sky.png",
+  "Rosé Pine/lakeside_sunset.png",
+  "Dracula/soft-waves.png",
+  "Dracula/waves.png",
+]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#3d4a5c"
+subtext            = "#64748a"
+nav-active-text    = "#0f7f86"
+main               = "#f4f8f6"
+sidebar            = "#e7f2ef"
+player             = "#e7f2ef"
+card               = "#ddece8"
+shadow             = "#c3d6d2"
+main-secondary     = "#d6e8e4"
+button             = "#179299"
+button-secondary   = "#04a5e5"
+button-active      = "#fe7a5c"
+button-disabled    = "#bcc0cc"
+nav-active         = "#cfe6e1"
+play-button        = "#fe7a5c"
+tab-active         = "#cfe6e1"
+notification       = "#04a5e5"
+notification-error = "#d20f39"
+playback-bar       = "#179299"
+misc               = "#9ca0b0"
+season             = "#000006"
