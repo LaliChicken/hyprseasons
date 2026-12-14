@@ -52,6 +52,7 @@ fn falling(m: ModeKind) -> (&'static str, &'static str) {
         ModeKind::Spring => ("🌸", "Falling petals"),
         ModeKind::Night => ("✦", "Fireflies"),
         ModeKind::Beach => ("🌊", "Sea spray & sand"),
+        ModeKind::Reef => ("🫧", "Bubbles"),
     }
 }
 
@@ -119,6 +120,21 @@ fn elements(m: ModeKind) -> Vec<Setting> {
             s("sandcastles", "🏰 Sandcastles", Toggle),
             s("sailboat", "⛵ Sailboat", Toggle),
             s("kites", "🪁 Kites", Toggle),
+        ],
+        ModeKind::Reef => vec![
+            s("whale", "🐋 Whale", Toggle),
+            s("jellyfish", "🪼 Jellyfish", Count(FEW)),
+            s("fish_schools", "🐟 Schools of fish", Count(FEW)),
+            s("clownfish", "🐠 Clownfish & anemone", Toggle),
+            s("octopus", "🐙 Octopus", Toggle),
+            s("seahorses", "🐴 Seahorses", Count(FEW)),
+            s("sea_turtle", "🐢 Sea turtle", Toggle),
+            s("manta", "🌀 Manta ray", Toggle),
+            s("window_coral", "🪸 Coral on windows", Toggle),
+            s("coral_castle", "🏰 Coral castle", Toggle),
+            s("clam", "🦪 Giant clam", Toggle),
+            s("treasure", "💰 Treasure chest", Toggle),
+            s("sun_rays", "☀ Sun rays", Toggle),
         ],
     }
 }
@@ -189,7 +205,7 @@ enum Row {
 
 fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
     use Ty::*;
-    let piles = m != ModeKind::Night;
+    let piles = !matches!(m, ModeKind::Night | ModeKind::Reef);
     let amount_label: &'static str = match m {
         ModeKind::Snow => "❄ Snowfall",
         ModeKind::Rain => "☂ Rainfall",
@@ -197,6 +213,7 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
         ModeKind::Spring => "🌸 Falling petals",
         ModeKind::Night => "✦ Fireflies",
         ModeKind::Beach => "🌊 Sea spray & sand",
+        ModeKind::Reef => "🫧 Bubbles",
     };
     let mut v = vec![
         Row::Power,
@@ -204,6 +221,8 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
     ];
     if m == ModeKind::Beach {
         v.push(Row::Set(s("fall_speed", "⇢ Breeze speed", Times(SPEED))));
+    } else if m == ModeKind::Reef {
+        v.push(Row::Set(s("fall_speed", "⇡ Bubble speed", Times(SPEED))));
     } else if piles {
         v.push(Row::Set(s("fall_speed", "⇣ Fall speed", Times(SPEED))));
     }
@@ -584,6 +603,7 @@ mod tests {
             ModeKind::Spring,
             ModeKind::Night,
             ModeKind::Beach,
+            ModeKind::Reef,
         ] {
             let cfg = serde_json::to_value(crate::config::Config::defaults(m)).unwrap();
             for r in rows(m, true) {

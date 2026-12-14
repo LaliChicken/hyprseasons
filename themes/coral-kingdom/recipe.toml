@@ -1,0 +1,57 @@
+# Built by: hyprseasons make-theme themes/coral-kingdom
+name = "Coral Kingdom"
+base = "Frosted Glass"         # colours, GTK theme, icons and cursor come from here
+
+# hypr.theme settings. "block:key" adds the key to that block if the base
+# theme doesn't have it yet.
+set = [
+  ["col.active_border", "rgba(ff7f96ff) rgba(b79cf5ff) 45deg # coral pink to lavender"],
+  ["col.inactive_border", "rgba(7fd6ee99) rgba(a9e4f299) 45deg"],
+  ["col.border_active", "rgba(ff7f96ff) rgba(b79cf5ff) 45deg"],
+  ["col.border_inactive", "rgba(7fd6ee99) rgba(a9e4f299) 45deg"],
+  ["col.border_locked_active", "rgba(ff7f96ff) rgba(b79cf5ff) 45deg"],
+  ["col.border_locked_inactive", "rgba(7fd6ee99) rgba(a9e4f299) 45deg"],
+  # sunlit water: less see-through than Frosted Glass, so text reads well
+  ["decoration:active_opacity", "0.86"],
+  ["decoration:inactive_opacity", "0.78"],
+  ["decoration:blur:size", "6"],
+  ["decoration:blur:passes", "3"],
+  ["decoration:blur:vibrancy", "0.2"],
+  ["decoration:blur:noise", "0.012"],
+  ["decoration:blur:brightness", "1.0"],
+]
+
+# Wallpapers copied from other HyDE themes if you have them ("Theme/file").
+# The first one found becomes the default.
+wallpapers = [
+  "Dracula/waves.png",
+  "Dracula/soft-waves.png",
+  "Frosted Glass/teal_mountain.png",
+  "Frosted Glass/cloudy_crescent.png",
+  "Frosted Glass/lake_mountain.jpg",
+]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#1f4468"
+subtext            = "#4f7393"
+nav-active-text    = "#c93f63"
+main               = "#eff9fe"
+sidebar            = "#dcf1fb"
+player             = "#dcf1fb"
+card               = "#cfeaf8"
+shadow             = "#b0d4e8"
+main-secondary     = "#c8e6f6"
+button             = "#0f86c4"
+button-secondary   = "#8d6fe0"
+button-active      = "#ff6f86"
+button-disabled    = "#b3c6d6"
+nav-active         = "#bfe3f5"
+play-button        = "#ff6f86"
+tab-active         = "#bfe3f5"
+notification       = "#0f86c4"
+notification-error = "#d20f39"
+playback-bar       = "#8d6fe0"
+misc               = "#8fa9bf"
+season             = "#000007"

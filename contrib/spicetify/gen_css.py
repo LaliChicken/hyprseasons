@@ -235,6 +235,22 @@ def spray(size, n, near):
     return svg(size, size, body)
 
 
+def bubbles(size, n, near):
+    """Bubbles wobbling up, outlined in blue so they show on a light palette."""
+    body = ""
+    for (x, y) in spread(n, size, size, margin=14):
+        r = R.uniform(6, 11) if near else R.uniform(2.4, 5)
+        dur = R.uniform(1.6, 3)
+        body += (f"<g transform='translate({x:.0f} {y:.0f})'><g>"
+                 f"<circle r='{r:.1f}' fill='url(%23b)' stroke='%2348aedd' stroke-width='{max(.9, r / 8):.1f}' stroke-opacity='.8'/>"
+                 f"<ellipse cx='{-r * .36:.1f}' cy='{-r * .42:.1f}' rx='{r * .28:.1f}' ry='{r * .16:.1f}' fill='%23ffffff' transform='rotate(-35)'/>"
+                 f"<animateTransform attributeName='transform' type='scale' values='1.05 .95;.95 1.05;1.05 .95' dur='{dur:.1f}s' repeatCount='indefinite'/></g>"
+                 f"{sway(R.uniform(8, 20), R.uniform(3, 6))}</g>")
+    defs = ("<radialGradient id='b' cx='.4' cy='.35' r='.75'><stop offset='0' stop-color='%23ffffff' stop-opacity='.75'/>"
+            "<stop offset='.65' stop-color='%23a8e4fb' stop-opacity='.3'/><stop offset='1' stop-color='%23a98cf0' stop-opacity='.45'/></radialGradient>")
+    return svg(size, size, body, defs)
+
+
 # ───────────── garlands (hang under the top bar) ─────────────
 
 def garland_winter():
@@ -377,6 +393,51 @@ def garland_beach():
     return svg(w, h, body), h
 
 
+def sea_star(s):
+    pts = []
+    for k in range(10):
+        a = -math.pi / 2 + k * math.pi / 5
+        rr = s if k % 2 == 0 else s * 0.5
+        pts.append(f"{rr * math.cos(a):.1f} {rr * math.sin(a):.1f}")
+    return "M" + "L".join(pts) + "Z"
+
+
+def twig(c, s=1.0):
+    """A sprig of branching coral, growing up from 0,0."""
+    return (f"<path transform='scale({s:.2f})' d='M0 0V-6M0-4L-4-8V-11M-4-8L-7-9.500M0-6L3.5-9.500V-13M3.5-9.500L7-10.5' "
+            f"stroke='{c}' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' fill='none'/>")
+
+
+def garland_reef():
+    w, h = 240, 34
+    body = sag_string(w, 6, 3, "%235fb6a8", 1.4)
+    # kelp leaves along the string, with corals, shells, pearls and stars
+    for t in (0.02, 0.17, 0.33, 0.49, 0.65, 0.81, 0.97):
+        x, y = on_string(w, 6, 3, t)
+        body += f"<path d='M{x:.1f} {y:.1f}q4 1 5 6q-5-1-5-6Z' fill='%2354c2a4'/>"
+    charms = ["coral", "pearl", "shell", "star", "coral", "pearl"]
+    for k, t in enumerate([0.09, 0.25, 0.41, 0.57, 0.73, 0.89]):
+        x, y = on_string(w, 6, 3, t)
+        swing = R.uniform(5, 11)
+        what = charms[k]
+        if what == "coral":
+            c = "%23ff6f86" if k == 0 else "%23a98cf0"
+            shape = f"<g transform='translate(0 3) rotate(180)'>{twig(c)}</g>"
+        elif what == "pearl":
+            shape = ("<path d='M0 0v5' stroke='%235fb6a8' stroke-width='.8'/><circle cy='8' r='3.4' fill='%23fff6fb' stroke='%23c9a9d8' stroke-width='.8'/>"
+                     "<circle cx='-1.1' cy='6.9' r='.9' fill='%23ffffff'/>")
+        elif what == "shell":
+            shape = ("<path d='M0 0v3' stroke='%235fb6a8' stroke-width='.8'/><path d='M-6.5 10a6.5 6.5 0 0 1 13 0L0 14Z' fill='%23ffb3c4'/>"
+                     "<path d='M0 14L-4 6M0 14L0 4M0 14L4 6' stroke='%23e5758f' stroke-width='.8'/>")
+        else:
+            shape = (f"<path d='M0 0v3' stroke='%235fb6a8' stroke-width='.8'/><path transform='translate(0 9)' d='{sea_star(6.5)}' "
+                     "fill='%23ffa25e' stroke='%23ffa25e' stroke-width='1.5' stroke-linejoin='round'/>")
+        body += (f"<g transform='translate({x:.1f} {y:.1f})'><g>{shape}"
+                 f"<animateTransform attributeName='transform' type='rotate' values='{-swing:.0f};{swing:.0f};{-swing:.0f}' "
+                 f"dur='{R.uniform(3.5, 5.5):.1f}s' begin='{R.uniform(-5, 0):.1f}s' repeatCount='indefinite'/></g></g>")
+    return svg(w, h, body), h
+
+
 # ───────────── ground strips (on top of the player bar) ─────────────
 
 def drift_winter():
@@ -488,6 +549,39 @@ def drift_beach():
     return svg(w, h, body, defs), h
 
 
+def drift_reef():
+    w, h = 420, 22
+    body = ""
+    # sea grass and corals at the back, pale sand in front
+    for _ in range(26):
+        x, hh, b = R.uniform(4, w - 8), R.uniform(8, 15), R.uniform(-3, 3)
+        body += (f"<path d='M{x:.0f} {h}q{-b:.1f} {-hh / 2:.1f} {b:.1f} {-hh:.1f}q1.5 {hh / 2:.1f} 2.5 {hh:.1f}Z' "
+                 f"fill='{R.choice(['%2354c2a4', '%2338a59a', '%2374cf94'])}'/>")
+    for k, x in enumerate((38, 112, 188, 262, 330, 392)):
+        c = ["%23ff6f86", "%23ffa25e", "%23a98cf0", "%23ff8fc7", "%23ffc94f", "%23ff6f86"][k]
+        if k % 3 == 2:
+            # a brain coral
+            body += (f"<path d='M{x - 10} 18a10 10 0 0 1 20 0Z' fill='{c}'/>"
+                     f"<path d='M{x - 6} 17a6 6 0 0 1 12 0M{x - 2.5} 17a2.5 2.5 0 0 1 5 0' stroke='%23ffffff' stroke-opacity='.6' fill='none'/>")
+        else:
+            body += f"<g transform='translate({x} 19)'>{twig(c, R.uniform(.95, 1.25))}</g>"
+    d = "M0 17"
+    x = 0
+    while x < w:
+        nx = min(w, x + R.uniform(40, 80))
+        d += f"Q{(x + nx) / 2:.0f} {R.uniform(13.5, 16):.1f} {nx:.0f} 17"
+        x = nx
+    body += f"<path d='{d}V{h}H0Z' fill='%23f7e7cf'/>"
+    for x in (76, 296):
+        body += f"<path transform='translate({x} 19)' d='{sea_star(2.8)}' fill='%23ff8a6a'/>"
+    for x in (150, 360):
+        b = R.uniform(-3, 0)
+        body += (f"<circle cx='{x}' cy='16' r='1.6' fill='%23ffffff' stroke='%2348aedd' stroke-width='.7'>"
+                 f"<animate attributeName='cy' values='16;1' dur='3.200s' begin='{b:.1f}s' repeatCount='indefinite'/>"
+                 f"<animate attributeName='opacity' values='1;1;0' dur='3.200s' begin='{b:.1f}s' repeatCount='indefinite'/></circle>")
+    return svg(w, h, body), h
+
+
 # ───────────── skies for the top bar ─────────────
 
 def sky_night():
@@ -519,6 +613,26 @@ def sky_beach():
         body += (f"<path d='M{gx - 5} {gy}q2.5-3 5 0q2.5-3 5 0' stroke='%235c6f82' stroke-width='1.1' fill='none'>"
                  f"<animateTransform attributeName='transform' type='translate' values='0 0;8 -3;0 0' dur='{R.uniform(6, 9):.1f}s' repeatCount='indefinite'/></path>")
     return svg(w, h, body)
+
+
+def sky_reef():
+    """Slanting sun rays."""
+    w, h = 460, 64
+    body = ""
+    for (x, wd) in ((40, 34), (120, 18), (205, 46), (310, 24), (390, 36)):
+        body += (f"<path d='M{x} 0h{wd}l-34 64h{-wd - 10}Z' fill='url(%23r)'>"
+                 f"<animate attributeName='opacity' values='.35;1;.35' dur='{R.uniform(6, 11):.1f}s' begin='{R.uniform(-9, 0):.1f}s' repeatCount='indefinite'/></path>")
+    defs = ("<linearGradient id='r' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff' stop-opacity='.85'/>"
+            "<stop offset='1' stop-color='%23ffffff' stop-opacity='0'/></linearGradient>")
+    return svg(w, h, body, defs)
+
+
+# Light palettes: Spotify's home header fades from black, which shows as a
+# dark band; tint it with the season's colour instead.
+LIGHT_HOME = """  .main-view-container div[style*="background-color"]:has(+ [data-testid="home-ads-container"]) {
+    background-color: transparent !important;
+    background-image: linear-gradient(180deg, rgba(var(--spice-rgb-button), .16), rgba(var(--spice-rgb-main), 0)) !important;
+  }"""
 
 
 SEASONS = [
@@ -562,12 +676,14 @@ SEASONS = [
          critter="🦀", gait="hs-waddle", icon="🐚", thumb="🐚",
          sky="var(--hs-sky-art), linear-gradient(180deg, rgba(4,165,229,.16), rgba(143,227,230,.05))",
          sky_art=sky_beach(),
-         # a light palette: Spotify's home header fades from black, which shows
-         # as a dark band; tint it with sea glass instead
-         extra="""  .main-view-container div[style*="background-color"]:has(+ [data-testid="home-ads-container"]) {
-    background-color: transparent !important;
-    background-image: linear-gradient(180deg, rgba(var(--spice-rgb-button), .16), rgba(var(--spice-rgb-main), 0)) !important;
-  }"""),
+         extra=LIGHT_HOME),
+    dict(n=7, name="reef",
+         far=bubbles(400, 12, False), far_size=400, far_dur="30s", far_dx="0px", far_dy="-400px",
+         near=bubbles(720, 8, True), near_size=720, near_dur="26s", near_dx="0px", near_dy="-720px",
+         garland=garland_reef(), ground=drift_reef(),
+         critter="🐙", gait="hs-waddle", icon="🐠", thumb="🫧",
+         sky="var(--hs-sky-art), linear-gradient(180deg, rgba(47,196,242,.3), rgba(183,156,245,.12))",
+         sky_art=sky_reef(), extra=LIGHT_HOME),
 ]
 
 
@@ -622,7 +738,7 @@ HEAD = """/*
  *
  * Each season theme's palette sets a `season` colour (#000001 winter,
  * #000002 rain, #000003 autumn, #000004 spring, #000005 summer night,
- * #000006 summer beach); any
+ * #000006 summer beach, #000007 coral reef); any
  * other HyDE theme sets #000000 and gets plain Sleek. CSS style queries pick
  * the season's art (below) and set --hs: 1, which switches on the shared
  * rules at the end. Everything is drawn with inline SVG and CSS, so it works

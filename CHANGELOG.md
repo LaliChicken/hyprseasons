@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- A seventh season, a sunlit **coral reef** (`mode = "reef"`), and its HyDE
+  theme **Coral Kingdom** (bright aqua on Frosted Glass). Bubbles rise from a
+  reef along the bottom, gather under windows and slip round the sides; pop
+  them, or draw a circle to blow a bubble ring. Sun rays slant down between
+  the windows and little corals grow on window tops. There's a singing whale,
+  schools of fish, jellyfish, a clownfish family, an octopus that changes
+  colour, seahorses, a sea turtle, a manta ray, a coral castle, a giant clam
+  and a treasure chest. OpenRGB gets rippling reef light, and Spotify gets
+  its own reef look. All of it is in the settings menu too.
+
 - A sixth season, a sunny **beach** (`mode = "beach"`), and its HyDE theme
   **Seaglass Shore** (bright sea glass on Catppuccin Latte, with frosted
   windows). A strip of sand runs along the bottom with the sea washing up it,

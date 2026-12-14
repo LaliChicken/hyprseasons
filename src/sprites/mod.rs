@@ -6,6 +6,7 @@ pub mod leaves;
 pub mod night;
 pub mod painter;
 pub mod rain;
+pub mod reef;
 pub mod sheet;
 pub mod snow;
 pub mod spring;

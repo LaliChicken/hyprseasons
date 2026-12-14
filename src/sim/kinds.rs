@@ -39,6 +39,14 @@ pub enum Kind {
     BeachBall(BeachBall),
     Castle(Castle),
     Kite(Kite),
+    Whale(Swimmer),
+    Turtle(Swimmer),
+    Jelly(Jelly),
+    Octopus(Octopus),
+    WinCoral(WinCoral),
+    Clam(Clam),
+    Chest(Chest),
+    Palace(Palace),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -306,6 +314,29 @@ pub struct Owl {
     pub hidden_since: Option<f64>,
 }
 
+impl Owl {
+    /// Sitting still: first call after `hoo` seconds, first move after `mv`.
+    pub fn perched(now: f64, hoo: f64, mv: f64) -> Owl {
+        Owl {
+            state: OwlState::Perch,
+            look: 0,
+            next_blink: now + 2.0,
+            blink_until: 0.0,
+            hoo_until: 0.0,
+            next_hoo: now + hoo,
+            ruffle: 0.0,
+            next_move: now + mv,
+            dest: None,
+            dest_x: 0.0,
+            from: (0.0, 0.0),
+            fly_t: 0.0,
+            fly_len: 1.0,
+            last: None,
+            hidden_since: None,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FoxState {
     Walk,
@@ -506,4 +537,87 @@ pub struct Kite {
     pub phase: f32,
     pub loop_at: f64,
     pub loop_from: (f32, f32),
+}
+
+// ───────────── coral kingdom ─────────────
+
+/// Something big that swims right across the screen and away (whale, turtle).
+#[derive(Clone, Debug)]
+pub struct Swimmer {
+    pub dir: f32,
+    pub speed: f32,
+    pub base_y: f32,
+    pub phase: f32,
+    /// Singing (the whale) or wriggling happily (the turtle) until then.
+    pub joy_until: f64,
+    /// Resting under a resting cursor, being petted.
+    pub petted: bool,
+    pub next_puff: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Jelly {
+    pub scheme: usize,
+    pub phase: f32,
+    /// Swimming up (true) or sinking back down.
+    pub rising: bool,
+    pub vx: f32,
+    pub vy: f32,
+    /// 0..1, how close the cursor is.
+    pub glow: f32,
+    pub boing_at: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Octopus {
+    /// It moves house just like the owl does.
+    pub perch: Owl,
+    pub scheme: usize,
+    pub ink_at: f64,
+}
+
+/// A little coral (or a sea star) growing on a window top.
+#[derive(Clone, Debug)]
+pub struct WinCoral {
+    pub addr: String,
+    pub dx: f32,
+    pub kind: usize,
+    pub color: usize,
+    /// 0..1 a nub, 1..2 half grown, 2 full grown.
+    pub growth: f32,
+    pub phase: f32,
+    pub wiggle: f32,
+    /// How hard its window is being shaken.
+    pub shake: f32,
+    /// Its window's left, top and width last frame.
+    pub last: Option<(f32, f32, f32)>,
+}
+
+impl WinCoral {
+    pub fn stage(&self) -> usize {
+        (self.growth as usize).min(2)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Clam {
+    pub home: f32,
+    /// 0 shut .. 1 wide open.
+    pub open: f32,
+    pub open_until: f64,
+    pub next_peek: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Chest {
+    pub home: f32,
+    pub open_until: f64,
+    pub next_burp: f64,
+}
+
+/// The coral castle.
+#[derive(Clone, Debug)]
+pub struct Palace {
+    pub home: f32,
+    pub lit_at: f64,
 }

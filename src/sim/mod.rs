@@ -11,6 +11,8 @@ pub mod leaves;
 pub mod night;
 pub mod nightfolk;
 pub mod rain;
+pub mod reef;
+pub mod reeffolk;
 pub mod snow;
 pub mod snowfolk;
 pub mod spring;
@@ -35,6 +37,8 @@ pub enum Event {
     ShootingStar,
     /// A big wave is rolling up the beach.
     BigWave,
+    /// The whale is singing.
+    WhaleSong,
 }
 
 pub enum ModeSim {
@@ -44,6 +48,7 @@ pub enum ModeSim {
     Spring(spring::SpringSim),
     Night(night::NightSim),
     Beach(beach::BeachSim),
+    Reef(reef::ReefSim),
 }
 
 pub enum ModeCtl {
@@ -53,6 +58,7 @@ pub enum ModeCtl {
     Spring(spring::SpringCtl),
     Night(night::NightCtl),
     Beach(beach::BeachCtl),
+    Reef(reef::ReefCtl),
 }
 
 impl ModeSim {
@@ -62,7 +68,8 @@ impl ModeSim {
             ModeSim::Leaves(s) => s.shaken(w, spots),
             ModeSim::Spring(s) => s.shaken(w, spots),
             ModeSim::Snow(_) | ModeSim::Rain(_) | ModeSim::Beach(_) => w.shaken_debris(spots),
-            ModeSim::Night(_) => {} // nothing piles up at night
+            // nothing piles up at night or under the sea
+            ModeSim::Night(_) | ModeSim::Reef(_) => {}
         }
     }
 }
@@ -109,6 +116,7 @@ impl Engine {
             ModeKind::Spring => ModeCtl::Spring(spring::SpringCtl::new(&cfg)),
             ModeKind::Night => ModeCtl::Night(night::NightCtl::new(&cfg)),
             ModeKind::Beach => ModeCtl::Beach(beach::BeachCtl::new(&cfg)),
+            ModeKind::Reef => ModeCtl::Reef(reef::ReefCtl::new(&cfg)),
         };
         Engine {
             wind: cfg.wind,
@@ -169,8 +177,8 @@ impl Engine {
 
     /// Send bulldozers out on every visible monitor.
     pub fn bulldoze(&mut self, now: f64) {
-        if self.mode() == ModeKind::Night {
-            log::info!("nothing to bulldoze at night");
+        if matches!(self.mode(), ModeKind::Night | ModeKind::Reef) {
+            log::info!("nothing to bulldoze in this season");
             return;
         }
         let n: usize = self
@@ -202,6 +210,7 @@ impl Engine {
             ModeKind::Spring => ModeSim::Spring(spring::SpringSim::new(&mut world, &self.cfg)),
             ModeKind::Night => ModeSim::Night(night::NightSim::new(&mut world, &self.cfg)),
             ModeKind::Beach => ModeSim::Beach(beach::BeachSim::new(&mut world, &self.cfg)),
+            ModeKind::Reef => ModeSim::Reef(reef::ReefSim::new(&mut world, &self.cfg)),
         };
         self.monitors.push(Monitor {
             name: name.to_string(),
@@ -390,6 +399,7 @@ impl Engine {
                         ModeSim::Leaves(s) => s.wipe(w, a, b, dt, r),
                         ModeSim::Spring(s) => s.wipe(w, a, b, dt, r),
                         ModeSim::Night(s) => s.wipe(w, a, b, dt, r),
+                        ModeSim::Reef(s) => s.wipe(w, a, b, dt, r),
                         _ => w.wipe(a, b, dt, r),
                     };
                     if got > 0.0 {
@@ -397,7 +407,10 @@ impl Engine {
                             ModeCtl::Snow(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Leaves(c) => c.on_wiped(now, mi, got),
                             ModeCtl::Spring(c) => c.on_wiped(now, mi, got),
-                            ModeCtl::Rain(_) | ModeCtl::Night(_) | ModeCtl::Beach(_) => {}
+                            ModeCtl::Rain(_)
+                            | ModeCtl::Night(_)
+                            | ModeCtl::Beach(_)
+                            | ModeCtl::Reef(_) => {}
                         }
                     }
                 }
@@ -410,6 +423,7 @@ impl Engine {
                 ModeSim::Spring(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Night(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Beach(s) => s.step(w, cfg, dt, tf, self.wind, now),
+                ModeSim::Reef(s) => s.step(w, cfg, dt, tf, self.wind, now),
             }
             let spilled = dozer::step(w, now, dt);
             if !spilled.is_empty() {
@@ -436,6 +450,9 @@ impl Engine {
             ModeCtl::Beach(c) => {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
+            ModeCtl::Reef(c) => {
+                c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
+            }
         }
         for m in &mut self.monitors {
             self.events.append(&mut m.world.events);
@@ -459,6 +476,7 @@ impl Engine {
             ModeSim::Spring(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Night(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Beach(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
+            ModeSim::Reef(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
         dozer::emit(&m.world, sprites, &mut m.frame, now);
     }
@@ -606,6 +624,7 @@ impl Engine {
             ModeSim::Spring(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Night(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Beach(s) => s.on_click(&mut m.world, id, now),
+            ModeSim::Reef(s) => s.on_click(&mut m.world, id, now),
         }
     }
 

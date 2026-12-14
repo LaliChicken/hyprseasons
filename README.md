@@ -1,17 +1,18 @@
-# hyprseasons ❄️🌧️🍂🌸🌙🌊
+# hyprseasons ❄️🌧️🍂🌸🌙🌊🪸
 
 Cozy, interactive weather for your [Hyprland](https://hyprland.org) desktop.
 
 Snow piles up on top of your windows and you can wipe it off with the cursor,
 roll it into snowballs and build snowmen. Or switch to a cute thunderstorm with
 puddles, frogs and a rubber duck, to an autumn day with a hedgehog trundling
-through leaf piles, to a spring picnic under falling cherry blossoms, or to a
-summer night of fireflies, owls and shooting stars, or to a sunny beach with
-crabs, a seal pup and sandcastles. It can mirror the weather
+through leaf piles, to a spring picnic under falling cherry blossoms, to a
+summer night of fireflies, owls and shooting stars, to a sunny beach with
+crabs, a seal pup and sandcastles, or to a sunlit coral reef with a singing
+whale and bubbles to pop. It can mirror the weather
 on your PC lights through [OpenRGB](https://openrgb.org) too.
 
 <!-- Record a short clip of each season and drop them here:
-![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) ![spring](docs/spring.gif) ![night](docs/night.gif) ![beach](docs/beach.gif) -->
+![snow](docs/snow.gif) ![rain](docs/rain.gif) ![leaves](docs/leaves.gif) ![spring](docs/spring.gif) ![night](docs/night.gif) ![beach](docs/beach.gif) ![reef](docs/reef.gif) -->
 
 It runs as a small Rust daemon that draws on a click-through overlay with the
 GPU, using about 3% of one CPU core.
@@ -125,6 +126,31 @@ with the sea washing up it, foam and all.
   fluffy **seal pup** flops about the sand. Rest the cursor on the pup for a
   tummy rub; click it and it claps.
 
+### 🪸 Coral reef (`mode = "reef"`)
+Your desktop, at the bottom of a sunlit lagoon: pale sand, swaying corals and
+sea grass along the bottom, and slanting **sun rays** that only ever show
+between windows. Nothing piles up.
+- **Bubbles** wobble up from the reef. Some get caught under a window, gather
+  along its edge, then slip round the side. Touch one to pop it, or draw a
+  circle with the cursor to blow a big bubble ring.
+- Little **corals and sea stars** grow along window tops. Brush them and they
+  sway; shake the window and they drop off and drift down, then grow back.
+- A **whale** glides past every few minutes. Click it and it sings.
+- **Schools of fish** turn together and scatter from a fast cursor.
+- **Jellyfish** pulse up and drift back down, and glow when your cursor is
+  near. Click one: "boing!".
+- A **clownfish** family lives in an anemone. They dart inside when the cursor
+  rushes past, then peek back out.
+- An **octopus** sits on a window top, rides along when you drag it and swims
+  off to another window now and then. Click it and it changes colour with a
+  puff of ink.
+- **Seahorses** hold on to the corals, and bob and blush when you hover.
+- A **sea turtle** paddles through now and then. Rest the cursor on it to pet
+  it. A **manta ray** glides past behind your windows.
+- On the sea bed: a **coral castle** whose windows light up one by one when
+  you click it, a **giant clam** with a pearl, and a **treasure chest** that
+  burps bubbles and gold.
+
 Everything you can click or drag catches the mouse. Every other click goes
 straight through to your windows. Fullscreen windows (games, videos) hide the
 weather on that monitor.
@@ -171,11 +197,11 @@ hyprseasons picks its config in this order:
    are left alone.
 3. `~/.config/hyprseasons/config.toml`. Start from
    [`examples/config.toml`](examples/config.toml) and set `mode` to `snow`,
-   `rain`, `leaves`, `spring`, `night`, `beach` or `off`.
+   `rain`, `leaves`, `spring`, `night`, `beach`, `reef` or `off`.
 
 ### HyDE themes
 
-`themes/` has six ready-made theme **recipes**. Each one builds a full HyDE
+`themes/` has seven ready-made theme **recipes**. Each one builds a full HyDE
 theme from a base theme you already have, and gathers wallpapers from your
 other installed themes:
 
@@ -187,6 +213,7 @@ other installed themes:
 | **Sakura Picnic** | Material Sakura | spring |
 | **Moonlit Meadow** | Rosé Pine | night (with frosted-glass windows) |
 | **Seaglass Shore** | Catppuccin Latte | beach (bright, with frosted-glass windows) |
+| **Coral Kingdom** | Frosted Glass | reef (bright aqua, with frosted-glass windows) |
 
 ```sh
 hyprseasons make-theme themes/winter-frost     # or: ./scripts/install.sh --themes
@@ -203,8 +230,8 @@ into its folder.
 #### Spotify (Spicetify)
 
 Each recipe also has a `[spicetify]` palette, so Spotify matches the season:
-frosty Nord blues, rainy periwinkle, pumpkin and mustard, sakura pink, or
-moonlit iris and firefly gold, or sea glass and coral. Each season also
+frosty Nord blues, rainy periwinkle, pumpkin and mustard, sakura pink,
+moonlit iris and firefly gold, sea glass and coral, or lagoon blue. Each season also
 dresses Spotify up:
 
 | Season | Falling | Garland under the top bar | Player bar | Top bar |
@@ -215,6 +242,7 @@ dresses Spotify up:
 | Sakura Picnic | sakura petals and blossoms | a blossom garland | grass, petals and a duckling | a pink haze |
 | Moonlit Meadow | blinking fireflies, drifting up | twinkling fairy lights | glowing mushrooms in the grass and a fox | twinkling stars |
 | Seaglass Shore | sea-spray glints and sand on the breeze | pennant bunting with a shell | sand and lapping waves, and a crab | a sunny sky with clouds and gulls |
+| Coral Kingdom | bubbles, floating up | kelp with corals, shells, pearls and stars | a little reef and an octopus | slanting sun rays |
 
 The progress bar shimmers, and its handle is the season's icon. The play
 button glows and pulses while music plays, the cover art floats, cards lift
@@ -308,6 +336,9 @@ profile, and puts it back when the weather stops.
   streaking along every strip.
 - **Beach**: a sea swell rolling round your lights with foam on its crests and
   golden sun glints; a big wave sweeps a crest of foam down every strip.
+- **Reef**: rippling aqua light with patches of coral pink and lavender, and
+  bubbles rising along the strips; when the whale sings, two slow pale swells
+  roll through every light.
 
 Use `exclude = ["Corsair"]` for devices another program controls, and
 `reverse = [...]` for strips that run the wrong way.
@@ -337,7 +368,7 @@ These are the ones you're most likely to tweak:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `snow` | `snow`, `rain`, `leaves`, `spring`, `night`, `beach` or `off` |
+| `mode` | `snow` | `snow`, `rain`, `leaves`, `spring`, `night`, `beach`, `reef` or `off` |
 | `density` | `1.0` | how much is falling |
 | `wind` | per mode | sideways drift (px/s) |
 | `accumulation_rate` | `1.0` | pile and puddle growth speed |
@@ -347,7 +378,7 @@ These are the ones you're most likely to tweak:
 | `placement` | `front` | `behind` keeps the weather under your windows |
 | `fall_speed` | `1.0` | how fast things fall |
 | `pass_behind_windows` | `false` | falling bits disappear behind windows; piles and critters stay on top |
-| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `owl`, `seal`, `fairy_lights`, `lanterns`, … |
+| feature toggles | `true` | `penguin`, `frogs`, `hedgehog`, `shiba`, `owl`, `seal`, `whale`, `fairy_lights`, `lanterns`, … |
 
 ## Troubleshooting
 
@@ -372,7 +403,7 @@ heightmaps.
 ```
 src/
   sim/      core physics + snow, snowfolk, rain, leaves, spring, springfolk,
-            night, nightfolk, beach, beachfolk, dozer
+            night, nightfolk, beach, beachfolk, reef, reeffolk, dozer
   sprites/  every critter and prop, painted with tiny-skia
   render/   wgpu pipelines (sprites, piles) and the frame format
   wl.rs     Wayland: layer surfaces, pointer, frame loop

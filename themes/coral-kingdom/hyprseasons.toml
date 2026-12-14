@@ -1,0 +1,47 @@
+# hyprseasons: Coral Kingdom — a sunlit lagoon over a coral reef.
+# Apply changes with `hyprseasons reload`.
+
+mode = "reef"
+
+density = 1.0              # how many bubbles
+fall_speed = 1.0           # how fast they rise
+wind = 8.0
+brush_radius = 26.0
+fps = 60
+
+# Bubbles wobble up from the reef. Some get caught under windows, gather along
+# the edge and slip round the side. Touch one to pop it; draw a circle with
+# the cursor to blow a big bubble ring. Nothing piles up.
+bubble_color = "#e6fbff"
+coral_colors = ["#ff6f86", "#ff9a5e", "#ffd166", "#b58cf5", "#ff8fc7"]
+sun_rays = true            # shafts of light, only ever between windows
+
+window_coral = true        # little corals and sea stars grow on window tops; shake the window to knock them off
+coral_castle = true        # click it to light its windows one by one
+clam = true                # click to see its pearl
+treasure = true            # burps bubbles and gold now and then; click for more
+
+whale = true               # swims by every few minutes; click it and it sings
+whale_interval = [90.0, 210.0]
+fish_schools = 2           # small schools that scatter from a fast cursor
+jellyfish = 3              # glow near the cursor; click one: boing!
+clownfish = true           # a family in an anemone; they hide when the cursor rushes past
+octopus = true             # sits on a window top and rides along when you drag it; click it to change its colour
+seahorses = 2              # hold on to the corals; hover to make them blush
+sea_turtle = true          # paddles through now and then (rest the cursor on it to pet it)
+manta = true               # a manta ray glides past behind your windows
+
+monitors = []              # e.g. ["DP-1"]; empty = all monitors
+placement = "front"        # "behind" draws the reef on the wallpaper only, under your windows
+pass_behind_windows = false  # bubbles slip behind windows (creatures stay on top)
+
+# Rippling reef light on your PC lighting (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#0a5fae"
+reef_colors = ["#2fc4f2", "#ff7f96", "#b79cf5"]  # water, then patches of coral and lavender
+bubble_color = "#eafcff"   # bubbles rising along the strips
+fps = 20
+exclude = []
+reverse = []
+extra_servers = []         # e.g. [6743] to also drive an OpenLinkHub (Corsair iCUE LINK) hub

@@ -274,6 +274,81 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
         text::word("snip! squawk! arf! wheee! hi!", 12.0, (1.0, 0.98, 0.94)),
     ));
     out.push(("beach folk 2", bf2));
+    use super::reef as rf;
+    let hues = [
+        (1.0, 0.435, 0.525),
+        (1.0, 0.604, 0.37),
+        (1.0, 0.82, 0.4),
+        (0.71, 0.55, 0.96),
+        (1.0, 0.56, 0.78),
+    ];
+    let mut r1 = vec![
+        ("bed".to_string(), rf::bed()),
+        ("bubble".into(), rf::bubble((0.9, 0.98, 1.0))),
+        ("pop".into(), rf::pop((0.9, 0.98, 1.0))),
+        ("ink".into(), rf::ink_puff()),
+        ("lamp".into(), rf::lamp()),
+    ];
+    for k in 0..rf::CORAL_KINDS {
+        r1.push((format!("coral {k}"), rf::coral(k, hues[k], 3)));
+        r1.push((format!("coral {k}b"), rf::coral(k, hues[k + 1], 8)));
+    }
+    for v in 0..3 {
+        r1.push((format!("grass {v}"), rf::grass(v)));
+    }
+    for k in 0..rf::MINI_KINDS {
+        for st in 0..3 {
+            r1.push((format!("mini {k}{st}"), rf::mini(k, st, hues[(k + 1) % 5])));
+        }
+    }
+    out.push(("reef", r1));
+    let mut r2 = vec![
+        ("castle".to_string(), rf::palace(0)),
+        ("castle 2".into(), rf::palace(1)),
+    ];
+    for o in 0..3 {
+        r2.push((format!("clam {o}"), rf::clam(o)));
+    }
+    r2.push(("chest".into(), rf::chest(false)));
+    r2.push(("chest open".into(), rf::chest(true)));
+    for k in 0..3 {
+        r2.push((format!("anemone {k}"), rf::anemone(k)));
+    }
+    for s in 0..rf::FISH_SCHEMES {
+        r2.push((format!("fish {s}"), rf::fish(s, s % 2)));
+    }
+    for pose in ["swim1", "swim2", "peek"] {
+        r2.push((format!("clown {pose}"), rf::clown(pose)));
+    }
+    for s in 0..rf::HORSE_SCHEMES {
+        r2.push((format!("horse {s}"), rf::seahorse(s == 1, s)));
+    }
+    out.push(("reef things", r2));
+    let mut r3 = vec![];
+    for pose in ["swim1", "swim2", "blink", "sing"] {
+        r3.push((format!("whale {pose}"), rf::whale(pose)));
+    }
+    out.push(("reef folk", r3));
+    let mut r4 = vec![];
+    for (i, pose) in ["a", "b", "boing"].iter().enumerate() {
+        r4.push((format!("jelly {pose}"), rf::jelly(pose, i)));
+    }
+    for (i, pose) in ["perch", "blink", "puff", "swim1", "swim2"]
+        .iter()
+        .enumerate()
+    {
+        r4.push((
+            format!("octo {pose}"),
+            rf::octopus(pose, (i == 0) as i32, i),
+        ));
+    }
+    for pose in ["swim1", "swim2", "happy"] {
+        r4.push((format!("turtle {pose}"), rf::turtle(pose)));
+    }
+    for b in 0..3 {
+        r4.push((format!("manta {b}"), rf::manta(b)));
+    }
+    out.push(("reef folk 2", r4));
     out.push((
         "bulldozer",
         vec![

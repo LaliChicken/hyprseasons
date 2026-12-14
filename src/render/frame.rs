@@ -1,6 +1,6 @@
 //! What a mode hands to the renderer each frame: sprite instances and pile strips.
 
-use crate::sim::core::{BIN, Pile};
+use crate::sim::core::{BIN, Pile, Win};
 use crate::sprites::Region;
 use bytemuck::{Pod, Zeroable};
 
@@ -115,6 +115,58 @@ impl Frame {
         self.front.clear();
     }
 
+    /// An upright sprite with the windows cut out of it, so it seems to pass
+    /// behind them even though we draw in front.
+    pub fn behind(&mut self, wins: &[Win], inst: Inst) {
+        let [w, h] = inst.size;
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let (x, y) = (
+            inst.origin[0] + inst.offset[0],
+            inst.origin[1] + inst.offset[1],
+        );
+        // left, top, right, bottom
+        let mut parts = vec![[x, y, x + w, y + h]];
+        for win in wins {
+            let mut next = Vec::with_capacity(parts.len());
+            for [l, t, r, b] in parts {
+                let (cl, cr) = (l.max(win.left), r.min(win.right));
+                let (ct, cb) = (t.max(win.base), b.min(win.bottom));
+                if cl >= cr || ct >= cb {
+                    next.push([l, t, r, b]);
+                    continue;
+                }
+                next.extend(
+                    [
+                        [l, t, r, ct],
+                        [l, cb, r, b],
+                        [l, ct, cl, cb],
+                        [cr, ct, r, cb],
+                    ]
+                    .into_iter()
+                    .filter(|p| p[2] - p[0] > 0.01 && p[3] - p[1] > 0.01),
+                );
+            }
+            parts = next;
+        }
+        let [u0, v0, u1, v1] = inst.uv;
+        let (u, v) = (
+            |px: f32| u0 + (u1 - u0) * (px - x) / w,
+            |py: f32| v0 + (v1 - v0) * (py - y) / h,
+        );
+        for [l, t, r, b] in parts {
+            self.back.push(Inst {
+                origin: [l, t],
+                offset: [0.0, 0.0],
+                size: [r - l, b - t],
+                uv: [u(l), v(t), u(r), v(b)],
+                rot: 0.0,
+                ..inst
+            });
+        }
+    }
+
     /// Solid rectangle (or a rotated line segment).
     pub fn rect(&mut self, white: &Region, x: f32, y: f32, w: f32, h: f32, c: [f32; 4]) {
         self.front.push(
@@ -212,5 +264,46 @@ impl Frame {
             }
             prev = Some((x, sy, h));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn behind_cuts_windows_out_and_keeps_the_picture_in_place() {
+        let reg = Region {
+            uv: [0.0, 0.0, 1.0, 1.0],
+            w: 100.0,
+            h: 100.0,
+        };
+        let win = |left: f32, base: f32, right: f32, bottom: f32| Win {
+            addr: "w".into(),
+            left,
+            base,
+            width: right - left,
+            right,
+            bottom,
+        };
+        let mut f = Frame::default();
+        f.behind(
+            &[win(20.0, 30.0, 60.0, 70.0)],
+            Inst::at(&reg, 0.0, 0.0, 100.0, 100.0),
+        );
+        let area: f32 = f.back.iter().map(|i| i.size[0] * i.size[1]).sum();
+        assert!((area - (10000.0 - 1600.0)).abs() < 0.5, "{area}");
+        for i in &f.back {
+            // every piece still shows its own bit of the sprite
+            assert!((i.uv[0] - i.origin[0] / 100.0).abs() < 1e-4);
+            assert!((i.uv[3] - (i.origin[1] + i.size[1]) / 100.0).abs() < 1e-4);
+        }
+        // fully covered: nothing at all
+        f.clear();
+        f.behind(
+            &[win(-5.0, -5.0, 105.0, 105.0)],
+            Inst::at(&reg, 0.0, 0.0, 100.0, 100.0),
+        );
+        assert!(f.back.is_empty());
     }
 }

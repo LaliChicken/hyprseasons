@@ -5,7 +5,7 @@
 # The themes/ folder has a complete, commented config for each season — copy
 # one of those over this file for a nicely tuned starting point.
 
-mode = "snow"              # "snow", "rain", "leaves", "spring", "night", "beach" or "off"
+mode = "snow"              # "snow", "rain", "leaves", "spring", "night", "beach", "reef" or "off"
 
 # ── shared ──
 density = 1.0              # how much is falling
@@ -91,6 +91,24 @@ footprints = true
 # hatchlings = 3
 # otter = true
 # seal = true
+
+# ── coral reef ──  (mode = "reef"; nothing piles up)
+# bubble_color = "#e6fbff"
+# coral_colors = ["#ff6f86", "#ff9a5e", "#ffd166", "#b58cf5", "#ff8fc7"]
+# sun_rays = true
+# window_coral = true
+# coral_castle = true
+# clam = true
+# treasure = true
+# whale = true
+# whale_interval = [90.0, 210.0]
+# fish_schools = 2
+# jellyfish = 3
+# clownfish = true
+# octopus = true
+# seahorses = 2
+# sea_turtle = true
+# manta = true
 
 # ── OpenRGB (optional) ──
 [rgb]
