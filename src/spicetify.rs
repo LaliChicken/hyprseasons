@@ -147,7 +147,7 @@ struct RecipePalette {
 }
 
 /// The shipped recipes, built in so `hyprseasons spicetify` works from anywhere.
-const SHIPPED: [&str; 7] = [
+const SHIPPED: [&str; 8] = [
     include_str!("../themes/winter-frost/recipe.toml"),
     include_str!("../themes/pitter-patter/recipe.toml"),
     include_str!("../themes/hedgehog-hollow/recipe.toml"),
@@ -155,6 +155,7 @@ const SHIPPED: [&str; 7] = [
     include_str!("../themes/moonlit-meadow/recipe.toml"),
     include_str!("../themes/seaglass-shore/recipe.toml"),
     include_str!("../themes/coral-kingdom/recipe.toml"),
+    include_str!("../themes/haystack-hill/recipe.toml"),
 ];
 
 /// Write a recipe's palette into its installed theme. Returns false when the
@@ -345,6 +346,6 @@ mod tests {
             theme_file(&p).unwrap_or_else(|e| panic!("{}: {e:#}", r.name));
             n += 1;
         }
-        assert_eq!(n, 7);
+        assert_eq!(n, SHIPPED.len());
     }
 }

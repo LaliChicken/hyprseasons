@@ -274,6 +274,7 @@ enum Fx {
     Night,
     Beach,
     Reef,
+    Country,
 }
 
 struct Flake {
@@ -345,6 +346,9 @@ impl ZoneFx {
         if self.fx == Fx::Reef {
             return self.reef(dt, t, palette, rng);
         }
+        if self.fx == Fx::Country {
+            return self.wheat(dt, t, palette, rng);
+        }
         let mut out = vec![0.0f32; n];
         // leaves and petals are multicoloured and pile up gently
         let leaves = matches!(self.fx, Fx::Leaves | Fx::Spring);
@@ -354,14 +358,16 @@ impl ZoneFx {
                 Fx::Leaves => 0.07,
                 Fx::Spring => 0.09,
                 Fx::Rain => 0.45,
-                Fx::Snow | Fx::Night | Fx::Beach | Fx::Reef => 0.12,
+                Fx::Snow | Fx::Night | Fx::Beach | Fx::Reef | Fx::Country => 0.12,
             };
             if rng.chance(dt * wid as f32 * rate) {
                 let speed = match self.fx {
                     Fx::Leaves => rng.range(1.0, 2.0),
                     Fx::Spring => rng.range(0.8, 1.6),
                     Fx::Rain => rng.range(8.0, 13.0),
-                    Fx::Snow | Fx::Night | Fx::Beach | Fx::Reef => rng.range(2.0, 4.0),
+                    Fx::Snow | Fx::Night | Fx::Beach | Fx::Reef | Fx::Country => {
+                        rng.range(2.0, 4.0)
+                    }
                 };
                 let color = rng.below(palette.len().max(1));
                 self.flakes.push(Flake {
@@ -457,7 +463,7 @@ impl ZoneFx {
                     n as f32 / 0.4,
                     0.5,
                 ),
-                Fx::Snow | Fx::Night | Fx::Beach | Fx::Reef => (
+                Fx::Snow | Fx::Night | Fx::Beach | Fx::Reef | Fx::Country => (
                     (n as f32 * 0.05).max(0.6),
                     n as f32 / 3.5,
                     n as f32 / 1.8,
@@ -673,6 +679,57 @@ impl ZoneFx {
                 out[led] = level.clamp(0.0, 1.0);
                 cols[led] = c;
             }
+        }
+        self.colors = Some(cols);
+        out
+    }
+}
+
+impl ZoneFx {
+    /// Summer countryside: a wheat field in the breeze. Waves of wind turn it
+    /// from green to gold and back, and dandelion fluff twinkles over it.
+    /// `palette` is [green, gold, fluff].
+    fn wheat(&mut self, dt: f32, t: f32, palette: &[[f32; 3]], rng: &mut Rng) -> Vec<f32> {
+        let n = self.n;
+        let pick = |i: usize| palette.get(i).copied().unwrap_or([1.0; 3]);
+        let (green, gold) = (pick(0), pick(1));
+        let fluff = palette.last().copied().unwrap_or([1.0; 3]);
+        let mix =
+            |a: [f32; 3], b: [f32; 3], k: f32| [0, 1, 2].map(|ch| a[ch] + (b[ch] - a[ch]) * k);
+        let mut out = vec![0.0f32; n];
+        let mut cols = vec![green; n];
+        for tw in self.tw.iter_mut() {
+            if rng.chance(dt * 0.07) {
+                *tw = 1.0;
+            }
+            *tw *= (1.0 - 2.2 * dt).max(0.0);
+        }
+        let (hgt, wid, mp) = match self.matrix.clone() {
+            Some(m) => m,
+            None => (1, n, (0..n as u32).collect()),
+        };
+        for (k, &led) in mp.iter().enumerate() {
+            let led = led as usize;
+            if led >= n {
+                continue;
+            }
+            let (x, y) = ((k % wid) as f32 + 0.5, (k / wid) as f32 + 0.5);
+            let u = if n < 4 {
+                self.phase[led] / TAU // single LEDs each stand somewhere in the field
+            } else {
+                x / wid as f32 - y / hgt as f32 * 0.12 // the wind bends the rows
+            };
+            let sway = (TAU * (u * 1.5 - t * 0.14)).sin() * 0.65
+                + (TAU * (u * 3.2 - t * 0.23) + 1.3).sin() * 0.35;
+            let ripe = (sway * 0.5 + 0.5).clamp(0.0, 1.0);
+            let k = ripe * ripe * (3.0 - 2.0 * ripe);
+            let tw = self.tw[led];
+            out[led] = (0.42 + 0.45 * k).max(tw).clamp(0.0, 1.0);
+            cols[led] = mix(mix(green, gold, k), fluff, tw);
+        }
+        if self.reverse && self.matrix.is_none() {
+            out.reverse();
+            cols.reverse();
         }
         self.colors = Some(cols);
         out
@@ -949,6 +1006,7 @@ impl Worker {
             ModeKind::Night => Fx::Night,
             ModeKind::Beach => Fx::Beach,
             ModeKind::Reef => Fx::Reef,
+            ModeKind::Country => Fx::Country,
         };
         let base = rgb(&self.cfg.color);
         let accent = rgb(match self.mode {
@@ -963,6 +1021,11 @@ impl Worker {
             ModeKind::Night => &self.cfg.firefly_color,
             ModeKind::Beach => &self.cfg.sea_color,
             ModeKind::Reef => self.cfg.reef_colors.first().unwrap_or(&self.cfg.sea_color),
+            ModeKind::Country => self
+                .cfg
+                .wheat_colors
+                .first()
+                .unwrap_or(&self.cfg.gust_color),
         });
         let flash_col = rgb(&self.cfg.flash_color);
         let gust_col = rgb(&self.cfg.gust_color);
@@ -980,6 +1043,14 @@ impl Worker {
                 .reef_colors
                 .iter()
                 .chain([&self.cfg.bubble_color])
+                .map(|x| rgb(x))
+                .collect(),
+            // the dandelion fluff comes last
+            ModeKind::Country => self
+                .cfg
+                .wheat_colors
+                .iter()
+                .chain([&self.cfg.fluff_color])
                 .map(|x| rgb(x))
                 .collect(),
             _ => vec![accent],
@@ -1309,6 +1380,7 @@ mod tests {
             Fx::Night,
             Fx::Beach,
             Fx::Reef,
+            Fx::Country,
         ] {
             let mut a = ZoneFx::new(&kb, false, fx, true, &mut rng);
             let mut b = ZoneFx::new(&strip, false, fx, true, &mut rng);

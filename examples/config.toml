@@ -5,7 +5,7 @@
 # The themes/ folder has a complete, commented config for each season — copy
 # one of those over this file for a nicely tuned starting point.
 
-mode = "snow"              # "snow", "rain", "leaves", "spring", "night", "beach", "reef" or "off"
+mode = "snow"              # "snow", "rain", "leaves", "spring", "night", "beach", "reef", "country" or "off"
 
 # ── shared ──
 density = 1.0              # how much is falling
@@ -109,6 +109,29 @@ footprints = true
 # seahorses = 2
 # sea_turtle = true
 # manta = true
+
+# ── summer countryside ──  (mode = "country")
+# meadow_color = "#73b247"
+# seed_color = "#ffffff"
+# dandelions = true
+# sunflowers = true
+# windmill = true
+# barn = true
+# hay_bales = true
+# picnic = true
+# washing_line = true
+# balloons = true
+# balloon_interval = [60.0, 180.0]
+# summer_clouds = true
+# calf = true
+# lambs = 3
+# hen = true
+# chicks = 3
+# piglet = true
+# mouse = true
+# ladybugs = 2
+# dragonflies = 2
+# swallows = 2
 
 # ── OpenRGB (optional) ──
 [rgb]

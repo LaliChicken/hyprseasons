@@ -785,13 +785,27 @@ fn add_ball(w: &mut World) {
     }
 }
 
-/// The beach ball: rolls along whatever it sits on, and bounces when thrown.
-fn step_ball(w: &mut World, dt: f32) {
-    let r = BALL_R;
+/// The rolling state of a beach ball or a hay bale.
+fn roller(k: &mut Kind) -> Option<&mut BeachBall> {
+    match k {
+        Kind::BeachBall(b) | Kind::Bale(b) => Some(b),
+        _ => None,
+    }
+}
+
+/// The beach ball (and the countryside's hay bales, which are heavier): rolls
+/// along whatever it sits on, and bounces when thrown.
+pub(super) fn step_ball(w: &mut World, dt: f32) {
     for i in 0..w.bodies.len() {
-        if !matches!(w.bodies[i].kind, Kind::BeachBall(_)) || w.bodies[i].dragging {
+        if !matches!(w.bodies[i].kind, Kind::BeachBall(_) | Kind::Bale(_)) || w.bodies[i].dragging {
             continue;
         }
+        let r = w.bodies[i].r();
+        let bounce = if matches!(w.bodies[i].kind, Kind::Bale(_)) {
+            0.3
+        } else {
+            0.62
+        };
         if w.bodies[i].support.is_some() && !w.bodies[i].fixed {
             let mut b = std::mem::replace(&mut w.bodies[i], Body::placeholder());
             if b.vx.abs() > 3.0 {
@@ -800,7 +814,7 @@ fn step_ball(w: &mut World, dt: f32) {
                     b.vx = -b.vx * 0.6;
                 }
                 b.vx *= 1.0 - 1.1 * dt;
-                if let Kind::BeachBall(bb) = &mut b.kind {
+                if let Some(bb) = roller(&mut b.kind) {
                     bb.rot += step / r;
                 }
             } else {
@@ -824,7 +838,7 @@ fn step_ball(w: &mut World, dt: f32) {
                 b.x = b.x.clamp(r, (w.w - r).max(r));
                 b.vx = -b.vx * 0.8;
             }
-            if let Kind::BeachBall(bb) = &mut b.kind {
+            if let Some(bb) = roller(&mut b.kind) {
                 bb.rot += bb.spin * dt;
             }
             (px, py, b.y + b.vy * dt)
@@ -860,9 +874,9 @@ fn step_ball(w: &mut World, dt: f32) {
             Some((sy, sup)) => {
                 b.y = sy;
                 if b.vy > 110.0 {
-                    b.vy = -b.vy * 0.62;
+                    b.vy = -b.vy * bounce;
                     b.vx *= 0.85;
-                    if let Kind::BeachBall(bb) = &mut b.kind {
+                    if let Some(bb) = roller(&mut b.kind) {
                         bb.spin = b.vx / r;
                     }
                 } else {

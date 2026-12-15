@@ -251,6 +251,40 @@ def bubbles(size, n, near):
     return svg(size, size, body, defs)
 
 
+def fluff(size, n, near):
+    """Dandelion seeds floating down, with the odd wisp of hay. Fluff is white
+    over a soft grey-green shade, so it shows on a cream palette."""
+    body = ""
+    for k, (x, y) in enumerate(spread(n, size, size, margin=14)):
+        if k % 4 == 3:
+            ln, bend = R.uniform(9, 14) * (1 if near else .65), R.uniform(-3, 3)
+            rot = R.uniform(0, 360)
+            body += (f"<g transform='translate({x:.0f} {y:.0f})'><path d='M{-ln:.1f} 0Q0 {bend:.1f} {ln:.1f} 0' "
+                     f"stroke='{R.choice(['#e0ad3c', '#ecc766', '#cf9a35'])}' stroke-width='{1.7 if near else 1.1}' stroke-linecap='round' fill='none'>"
+                     f"<animateTransform attributeName='transform' type='rotate' values='{rot:.0f};{rot + 150:.0f};{rot:.0f}' dur='{R.uniform(5, 9):.1f}s' repeatCount='indefinite'/></path>"
+                     f"{sway(R.uniform(12, 30), R.uniform(4, 8))}</g>")
+            continue
+        r = R.uniform(8, 11) if near else R.uniform(4.5, 6.5)
+        rays = tips = ""
+        for j in range(9):
+            a = math.pi + (j + .5) / 9 * math.pi
+            rr = r * (1.05 if j % 2 else .92)
+            tx, ty = math.cos(a) * rr, math.sin(a) * rr * .85
+            rays += f"M0 0L{tx:.1f} {ty:.1f}"
+            tips += f"<circle cx='{tx:.1f}' cy='{ty:.1f}' r='{r * .13:.1f}'/>"
+        tilt = R.uniform(6, 14)
+        body += (f"<g transform='translate({x:.0f} {y:.0f})'><g>"
+                 f"<ellipse cy='{-r * .4:.1f}' rx='{r * 1.2:.1f}' ry='{r * .85:.1f}' fill='url(#fl)'/>"
+                 f"<path d='{rays}' stroke='#ffffff' stroke-width='{r * .11:.1f}'/><g fill='#ffffff'>{tips}</g>"
+                 f"<path d='M0 0V{r:.1f}' stroke='#a08a5e' stroke-width='{r * .1:.1f}'/>"
+                 f"<ellipse cy='{r * 1.15:.1f}' rx='{r * .13:.1f}' ry='{r * .28:.1f}' fill='#805c38'/>"
+                 f"<animateTransform attributeName='transform' type='rotate' values='{-tilt:.0f};{tilt:.0f};{-tilt:.0f}' dur='{R.uniform(4, 7):.1f}s' "
+                 f"begin='{R.uniform(-7, 0):.1f}s' repeatCount='indefinite'/></g>{sway(R.uniform(16, 36), R.uniform(5, 9))}</g>")
+    defs = ("<radialGradient id='fl'><stop offset='0' stop-color='#8f9c78' stop-opacity='.6'/>"
+            "<stop offset='.6' stop-color='#8f9c78' stop-opacity='.35'/><stop offset='1' stop-color='#8f9c78' stop-opacity='0'/></radialGradient>")
+    return svg(size, size, body, defs)
+
+
 # ───────────── garlands (hang under the top bar) ─────────────
 
 def garland_winter():
@@ -440,6 +474,34 @@ def garland_reef():
 
 # ───────────── ground strips (on top of the player bar) ─────────────
 
+def daisy(s, petal_c="#ffffff", centre="#f7b733"):
+    return ("".join(f"<ellipse cy='{-s * .62:.1f}' rx='{s * .24:.1f}' ry='{s * .42:.1f}' fill='{petal_c}' transform='rotate({k * 45})'/>" for k in range(8))
+            + f"<circle r='{s * .32:.1f}' fill='{centre}'/>")
+
+
+def garland_country():
+    """Gingham bunting on garden twine, with a sunflower in the middle."""
+    w, h = 252, 34
+    body = sag_string(w, 6, 3, "#a9834f", 1.3)
+    cloths = ["r", "y", "g", None, "g", "r", "y"]
+    for k, t in enumerate([0.06, 0.2, 0.34, 0.49, 0.64, 0.78, 0.92]):
+        x, y = on_string(w, 6, 3, t)
+        swing = R.uniform(4, 8)
+        turn = (f"<animateTransform attributeName='transform' type='rotate' values='{-swing:.0f};{swing:.0f};{-swing:.0f}' "
+                f"dur='{R.uniform(3, 5):.1f}s' begin='{R.uniform(-5, 0):.1f}s' repeatCount='indefinite'/>")
+        if cloths[k] is None:
+            rays = "".join(f"<ellipse cy='-5.6' rx='1.7' ry='3.2' fill='{['#f5b51e', '#ffd04a'][j % 2]}' transform='rotate({j * 30})'/>" for j in range(12))
+            art = f"<g transform='translate(0 7)'>{rays}<circle r='4' fill='#7a4a22'/><circle r='2.2' fill='#5c3516'/></g>"
+        else:
+            art = (f"<path d='M-8 0H8L0 16Z' fill='#fffdf4'/><path d='M-8 0H8L0 16Z' fill='url(#{cloths[k]})'/>"
+                   "<path d='M-8 0H8L0 16Z' fill='none' stroke='#453f2c' stroke-opacity='.28' stroke-width='.7'/>")
+        body += f"<g transform='translate({x:.1f} {y:.1f})'><g>{art}{turn}</g></g>"
+    defs = "".join(f"<pattern id='{i}' width='5' height='5' patternUnits='userSpaceOnUse'>"
+                   f"<path d='M0 0H2.5V5H0ZM0 0H5V2.5H0Z' fill='{c}' fill-opacity='.55'/></pattern>"
+                   for i, c in [("r", "#e0483e"), ("y", "#f0a91c"), ("g", "#5d9c2a")])
+    return svg(w, h, body, defs), h
+
+
 def drift_winter():
     w, h = 300, 16
     d = f"M0 {h}"
@@ -582,6 +644,29 @@ def drift_reef():
     return svg(w, h, body), h
 
 
+def drift_country():
+    """Meadow grass with wildflowers, and a run of picket fence behind."""
+    w, h = 520, 24
+    body = ""
+    for x0, n in ((36, 9), (300, 12)):
+        body += f"<path d='M{x0 - 4} 13.5h{n * 9 + 1}v2.4h-{n * 9 + 1}Z' fill='#efe6cf'/>"
+        for k in range(n):
+            x = x0 + k * 9
+            body += f"<path d='M{x - 2.6} {h}V9l2.6-3.4L{x + 2.6} 9V{h}Z' fill='#fffdf6' stroke='#b9ab86' stroke-width='.7'/>"
+    x = 0
+    while x < w:
+        hh = R.uniform(5, 11)
+        body += (f"<path d='M{x:.0f} {h}q{R.uniform(-2, 2):.1f} {-hh / 2:.1f} {R.uniform(-1.8, 1.8):.1f} {-hh:.1f}q1.3 {hh / 2:.1f} 2.6 {hh:.1f}Z' "
+                 f"fill='{R.choice(['#73b247', '#8cc35a', '#5c9c36'])}'/>")
+        x += R.uniform(2.4, 4.6)
+    for (x, kind) in ((18, 0), (142, 1), (170, 2), (214, 0), (262, 1), (284, 3), (428, 0), (456, 2), (492, 1)):
+        y = R.uniform(10, 13)
+        body += f"<path d='M{x} {h}V{y:.1f}' stroke='#5c9c36' stroke-width='1.1'/><g transform='translate({x} {y:.1f})'>"
+        body += [daisy(5.4), daisy(5, "#ea4b3c", "#3a2a22"), daisy(4.8, "#6f7ff0", "#4652b8"), daisy(5, "#ffd23e", "#e08a1a")][kind] + "</g>"
+    body += f"<path d='M0 {h - 1.5}H{w}V{h}H0Z' fill='#5c9c36'/>"
+    return svg(w, h, body), h
+
+
 # ───────────── skies for the top bar ─────────────
 
 def sky_night():
@@ -625,6 +710,27 @@ def sky_reef():
     defs = ("<linearGradient id='r' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff' stop-opacity='.85'/>"
             "<stop offset='1' stop-color='%23ffffff' stop-opacity='0'/></linearGradient>")
     return svg(w, h, body, defs)
+
+
+def sky_country():
+    """A warm sun, fat clouds, and balloons floating by."""
+    w, h = 3600, 64  # one sun, however wide the window
+    rays = "".join(f"<path d='M0-15V-19' stroke='#f5b51e' stroke-width='2' stroke-linecap='round' transform='rotate({k * 36})'/>" for k in range(10))
+    body = (f"<g transform='translate(44 30)'><circle r='26' fill='#ffd968' opacity='.25'/><g>{rays}"
+            "<animateTransform attributeName='transform' type='rotate' values='0;360' dur='60s' repeatCount='indefinite'/></g>"
+            "<circle r='11.5' fill='#ffcf45'/><circle cx='-3' cy='-3.5' r='5' fill='#ffe58c' opacity='.8'/></g>")
+    for cx in range(150, w - 60, 190):
+        cx, cy = cx + R.uniform(-40, 40), R.uniform(16, 42)
+        s = R.uniform(0.85, 1.2)
+        body += (f"<g transform='translate({cx:.0f} {cy:.0f}) scale({s:.2f})' opacity='.85'>"
+                 f"<path d='M-14 4a6 6 0 0 1 3-10a9 9 0 0 1 16-2a7 7 0 0 1 10 6a4 4 0 0 1-1 8H-11a4 4 0 0 1-3-2Z' fill='#ffffff'/>"
+                 f"{sway(R.uniform(10, 20), R.uniform(14, 22))}</g>")
+    for (bx, c) in [(520, "#ff7d5c"), (1250, "#6cae3a"), (1890, "#f5a623"), (2700, "#6f8ff0")]:
+        body += (f"<g transform='translate({bx} 24)'><g><path d='M0-17a12 12 0 0 1 12 12c0 6-6 9-8 14h-8c-2-5-8-8-8-14a12 12 0 0 1 12-12Z' fill='{c}'/>"
+                 "<path d='M0-17c4 0 6 6 6 12s-3 9-4 14h-4c-1-5-4-8-4-14s2-12 6-12Z' fill='#ffe9b0'/>"
+                 "<path d='M-3.4 9.500L-2.4 14M3.4 9.500L2.4 14' stroke='#8a6238' stroke-width='.8'/><rect x='-3' y='14' width='6' height='4.500' rx='1' fill='#a8743c'/>"
+                 f"<animateTransform attributeName='transform' type='translate' values='0 2;4 -2;0 2' dur='{R.uniform(8, 11):.1f}s' repeatCount='indefinite'/></g></g>")
+    return svg(w, h, body)
 
 
 # Light palettes: Spotify's home header fades from black, which shows as a
@@ -684,6 +790,13 @@ SEASONS = [
          critter="🐙", gait="hs-waddle", icon="🐠", thumb="🫧",
          sky="var(--hs-sky-art), linear-gradient(180deg, rgba(47,196,242,.3), rgba(183,156,245,.12))",
          sky_art=sky_reef(), extra=LIGHT_HOME),
+    dict(n=8, name="country",
+         far=fluff(420, 12, False), far_size=420, far_dur="36s", far_dx="420px",
+         near=fluff(740, 9, True), near_size=740, near_dur="30s", near_dx="740px",
+         garland=garland_country(), ground=drift_country(),
+         critter="🐑", gait="hs-hop", icon="🌾", thumb="🌻",
+         sky="var(--hs-sky-art), linear-gradient(180deg, rgba(120,196,240,.34), rgba(255,236,170,.2))",
+         sky_art=sky_country(), extra=LIGHT_HOME),
 ]
 
 
@@ -738,7 +851,7 @@ HEAD = """/*
  *
  * Each season theme's palette sets a `season` colour (#000001 winter,
  * #000002 rain, #000003 autumn, #000004 spring, #000005 summer night,
- * #000006 summer beach, #000007 coral reef); any
+ * #000006 summer beach, #000007 coral reef, #000008 summer countryside); any
  * other HyDE theme sets #000000 and gets plain Sleek. CSS style queries pick
  * the season's art (below) and set --hs: 1, which switches on the shared
  * rules at the end. Everything is drawn with inline SVG and CSS, so it works

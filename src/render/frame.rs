@@ -84,7 +84,7 @@ pub struct PileVert {
     pub grad: f32,
     pub col_top: [f32; 4],
     pub col_bot: [f32; 4],
-    /// x: style (0 snow, 1 water, 2 leaves, 3 petals, 4 sand), y: column height, z/w: unused
+    /// x: style (0 snow, 1 water, 2 leaves, 3 petals, 4 sand, 5 hay), y: column height, z/w: unused
     pub style: [f32; 4],
 }
 
@@ -95,6 +95,7 @@ pub enum PileStyle {
     Leaves,
     Petals,
     Sand,
+    Hay,
 }
 
 #[derive(Default)]
@@ -104,7 +105,7 @@ pub struct Frame {
     pub piles: Vec<PileVert>,
     /// Drawn after the piles.
     pub front: Vec<Inst>,
-    /// Litter tile for leaves, petal and sand piles.
+    /// Litter tile for leaf, petal, sand and hay piles.
     pub litter: Option<Region>,
 }
 
@@ -206,7 +207,7 @@ impl Frame {
         }
         // smooth for a soft silhouette (leaves get a bumpier edge)
         let kernel: &[f32] = match style {
-            PileStyle::Leaves | PileStyle::Petals => &[1.0, 2.0, 3.0, 2.0, 1.0],
+            PileStyle::Leaves | PileStyle::Petals | PileStyle::Hay => &[1.0, 2.0, 3.0, 2.0, 1.0],
             _ => &[1.0, 2.0, 3.0, 4.0, 3.0, 2.0, 1.0],
         };
         let ksum: f32 = kernel.iter().sum();
@@ -230,12 +231,18 @@ impl Frame {
             PileStyle::Leaves => 2.0,
             PileStyle::Petals => 3.0,
             PileStyle::Sand => 4.0,
+            PileStyle::Hay => 5.0,
         };
         let bump = |i: usize, h: f32| -> f32 {
-            if matches!(style, PileStyle::Leaves | PileStyle::Petals) {
+            let k = match style {
+                PileStyle::Leaves => 1.6,
+                PileStyle::Petals => 0.8,
+                PileStyle::Hay => 2.2, // strands sticking up
+                _ => 0.0,
+            };
+            if k > 0.0 {
                 // deterministic per column so it doesn't shimmer
                 let v = ((i as u32).wrapping_mul(2654435761) >> 16) as f32 / 65535.0;
-                let k = if style == PileStyle::Leaves { 1.6 } else { 0.8 };
                 (v * 2.0 * k - k) * (h / 6.0).clamp(0.0, 1.0)
             } else {
                 0.0

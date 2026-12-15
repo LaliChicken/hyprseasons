@@ -1,4 +1,5 @@
-//! A red snowplow (facing right), dressed up for winter, and its exhaust puff.
+//! A red snowplow (facing right), dressed up for winter, the countryside's
+//! little red tractor, and their exhaust puff.
 
 use super::painter::INK;
 use super::painter::{Painter, Pt, Rgba, bbox, darker, lighter, linear, lumpy};
@@ -8,6 +9,26 @@ pub const DOZER_W: f32 = 90.0;
 pub const DOZER_H: f32 = 64.0;
 /// x of the blade's front edge on the canvas.
 pub const BLADE_X: f32 = 85.0;
+
+/// What comes out to clear the piles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Plain,
+    /// The plow with snow on its roof, fairy lights and a wreath.
+    Winter,
+    /// The countryside's tractor, with a hay blade on the front.
+    Tractor,
+}
+
+impl Look {
+    pub fn paint(self, frame: usize) -> Painter {
+        match self {
+            Look::Plain => bulldozer(frame, false),
+            Look::Winter => bulldozer(frame, true),
+            Look::Tractor => tractor(frame),
+        }
+    }
+}
 
 const RED: Rgba = (0.86, 0.14, 0.16, 1.0);
 const RED_SHADE: Rgba = (0.38, 0.02, 0.08, 0.85);
@@ -399,6 +420,171 @@ pub fn bulldozer(frame: usize, festive: bool) -> Painter {
     p.soft(28.5, 4.4, 5.0, 3.2, (1.0, 0.65, 0.2, 0.55));
     // headlight glow
     p.soft(61.0, 31.5, 4.0, 3.2, (1.0, 0.97, 0.7, 0.7));
+    p
+}
+
+/// A chunky tyre with a cream wheel; `turn` rolls its lugs along.
+fn wheel(p: &mut Painter, cx: f32, cy: f32, r: f32, turn: f32) {
+    let n = (r * 0.9) as usize;
+    for i in 0..n {
+        let a = (i as f32 + turn) / n as f32 * 2.0 * PI;
+        p.tuft(
+            cx + a.cos() * (r - 2.6),
+            cy + a.sin() * (r - 2.6),
+            a + 0.3,
+            3.1,
+            3.8,
+            0.1,
+            TREAD,
+        );
+    }
+    let tyre = lumpy(cx, cy, r - 1.2, r - 1.2, 20, 0.0, 1);
+    shape(p, &tyre, TREAD, (0.08, 0.08, 0.1, 0.8), 0.8);
+    let hub = (1.0, 0.86, 0.46, 1.0);
+    let rim = lumpy(cx, cy, r * 0.6, r * 0.6, 18, 0.0, 1);
+    shape(p, &rim, hub, (0.8, 0.46, 0.1, 0.8), 0.7);
+    for i in 0..6 {
+        let a = (i as f32 + turn) / 6.0 * 2.0 * PI;
+        p.circle(cx + a.cos() * r * 0.38, cy + a.sin() * r * 0.38, r * 0.085);
+        p.fill((0.74, 0.46, 0.14, 1.0));
+    }
+    p.circle(cx, cy, r * 0.18);
+    p.fill(RED);
+}
+
+/// A little red tractor with a cream roof, nobody at the wheel, pushing a hay
+/// blade. Same size and blade as the plow.
+pub fn tractor(frame: usize) -> Painter {
+    let mut p = Painter::hires(DOZER_W as u32, DOZER_H as u32);
+    let turn = if frame.is_multiple_of(2) { 0.0 } else { 0.5 };
+    let cream = (1.0, 0.95, 0.83, 1.0);
+    // exhaust stack, level with the plow's so the puffs line up
+    p.rect(47.0, 15.0, 3.6, 20.0);
+    p.fill_shader(linear(
+        47.0,
+        0.0,
+        50.6,
+        0.0,
+        &[
+            (0.0, (0.5, 0.52, 0.58, 1.0)),
+            (0.4, CHROME),
+            (1.0, (0.4, 0.42, 0.48, 1.0)),
+        ],
+    ));
+    p.rect(46.0, 12.6, 5.6, 3.0);
+    p.fill((0.28, 0.28, 0.33, 1.0));
+    // cab: glass all round under a cream roof
+    glass(
+        &mut p,
+        &[
+            (14.5, 12.0),
+            (37.0, 12.0),
+            (41.5, 34.0),
+            (27.0, 35.5),
+            (13.0, 34.0),
+        ],
+    );
+    for (a, b) in [
+        ((15.0, 12.0), (13.6, 34.0)),
+        ((36.5, 12.0), (41.5, 34.0)),
+        ((28.0, 12.0), (28.6, 34.0)),
+    ] {
+        p.taper(&[a, b], 2.6, 2.6, RED);
+    }
+    // steering wheel through the glass
+    p.taper(&[(37.0, 33.0), (33.6, 27.5)], 1.5, 1.2, TREAD);
+    p.ellipse(33.2, 26.6, 1.5, 4.0);
+    p.stroke(TREAD, 1.3, true);
+    let roof = rounded(9.5, 6.4, 33.0, 6.4, 2.8);
+    shape(&mut p, &roof, cream, (0.74, 0.56, 0.36, 0.75), 0.9);
+    // beacon
+    p.blob(&[(23.5, 6.6), (24.4, 3.0), (29.0, 3.0), (29.9, 6.6)]);
+    p.fill((1.0, 0.64, 0.2, 1.0));
+    p.ellipse(25.6, 4.2, 0.9, 0.6);
+    p.fill((1.0, 1.0, 0.9, 0.9));
+    // long rounded bonnet
+    let bonnet = [
+        (36.0, 33.0),
+        (50.0, 31.4),
+        (62.0, 32.2),
+        (66.4, 36.0),
+        (66.8, 46.0),
+        (62.0, 49.5),
+        (38.0, 50.0),
+        (34.0, 42.0),
+    ];
+    shape(&mut p, &bonnet, RED, RED_SHADE, 1.0);
+    p.spline(&[(37.5, 39.6), (50.0, 38.6), (64.0, 39.4)]);
+    p.stroke(cream, 1.8, true);
+    for k in 0..4 {
+        let x = 44.0 + k as f32 * 3.4;
+        p.move_to(x, 43.0);
+        p.line_to(x, 46.8);
+    }
+    p.stroke((0.45, 0.04, 0.08, 0.8), 1.0, true);
+    // a daisy tucked by the headlight
+    for i in 0..7 {
+        let a = i as f32 / 7.0 * 2.0 * PI;
+        p.circle(58.0 + a.cos() * 2.2, 35.4 + a.sin() * 2.2, 1.35);
+        p.fill((1.0, 1.0, 0.97, 1.0));
+    }
+    p.circle(58.0, 35.4, 1.5);
+    p.fill((1.0, 0.78, 0.2, 1.0));
+    p.circle(64.8, 37.0, 2.6);
+    p.fill(CHROME);
+    p.circle(65.0, 37.0, 1.8);
+    p.fill((1.0, 0.98, 0.82, 1.0));
+    // arms and blade
+    p.taper(
+        &[(50.0, 49.0), (64.0, 50.5), (76.0, 48.0)],
+        4.2,
+        3.2,
+        darker(CHROME, 0.62),
+    );
+    let blade: Vec<Pt> = vec![
+        (74.0, 30.0),
+        (80.0, 28.0),
+        (86.4, 28.8),
+        (84.6, 38.0),
+        (84.2, 46.0),
+        (85.2, 55.0),
+        (88.0, 61.5),
+        (80.0, 63.0),
+        (73.0, 61.5),
+        (76.4, 45.0),
+    ];
+    shape(
+        &mut p,
+        &blade,
+        (1.0, 0.8, 0.32, 1.0),
+        (0.78, 0.42, 0.06, 0.8),
+        1.0,
+    );
+    p.spline(&[(82.6, 31.0), (81.2, 45.0), (83.0, 60.0)]);
+    p.stroke(cream, 2.2, true);
+    // mudguard, then the wheels
+    p.new_sub();
+    p.arc(22.0, 45.0, 19.0, PI * 1.02, PI * 1.82);
+    p.stroke(darker(RED, 0.5), 5.4, true);
+    p.new_sub();
+    p.arc(22.0, 45.0, 19.0, PI * 1.02, PI * 1.82);
+    p.stroke(RED, 3.8, true);
+    wheel(&mut p, 22.0, 45.6, 17.4, turn);
+    wheel(&mut p, 57.0, 52.4, 10.6, turn);
+    p.ink(INK);
+    // a bit of hay riding along on top
+    for (x, a, len) in [
+        (77.0f32, -2.2f32, 6.0f32),
+        (79.0, -1.8, 7.0),
+        (81.0, -1.4, 6.4),
+        (83.0, -1.0, 6.0),
+        (84.4, -0.5, 4.6),
+    ] {
+        p.tuft(x, 30.6, a, len + 0.8, 3.2, 0.15, (0.62, 0.42, 0.14, 1.0));
+        p.tuft(x, 30.0, a, len, 2.2, 0.15, (0.97, 0.83, 0.46, 1.0));
+    }
+    p.soft(26.7, 4.8, 5.0, 3.2, (1.0, 0.7, 0.25, 0.5));
+    p.soft(66.0, 37.0, 4.0, 3.2, (1.0, 0.97, 0.7, 0.6));
     p
 }
 

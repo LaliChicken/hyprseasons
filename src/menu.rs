@@ -53,6 +53,7 @@ fn falling(m: ModeKind) -> (&'static str, &'static str) {
         ModeKind::Night => ("✦", "Fireflies"),
         ModeKind::Beach => ("🌊", "Sea spray & sand"),
         ModeKind::Reef => ("🫧", "Bubbles"),
+        ModeKind::Country => ("🌾", "Dandelion fluff & hay"),
     }
 }
 
@@ -136,6 +137,26 @@ fn elements(m: ModeKind) -> Vec<Setting> {
             s("treasure", "💰 Treasure chest", Toggle),
             s("sun_rays", "☀ Sun rays", Toggle),
         ],
+        ModeKind::Country => vec![
+            s("calf", "🐮 Calf", Toggle),
+            s("lambs", "🐑 Lambs", Count(FEW)),
+            s("hen", "🐔 Hen", Toggle),
+            s("chicks", "🐥 Chicks", Count(FEW)),
+            s("piglet", "🐷 Piglet", Toggle),
+            s("mouse", "🐭 Field mouse", Toggle),
+            s("ladybugs", "🐞 Ladybugs", Count(FEW)),
+            s("dragonflies", "💠 Dragonflies", Count(FEW)),
+            s("swallows", "🐦 Swallows", Count(FEW)),
+            s("dandelions", "🌼 Dandelions", Toggle),
+            s("sunflowers", "🌻 Sunflowers", Toggle),
+            s("windmill", "🌬 Windmill", Toggle),
+            s("barn", "🏠 Red barn", Toggle),
+            s("hay_bales", "🟡 Hay bales", Toggle),
+            s("balloons", "🎈 Hot air balloons", Toggle),
+            s("summer_clouds", "☁ Summer clouds", Toggle),
+            s("picnic", "🍉 Picnic", Toggle),
+            s("washing_line", "👕 Washing line", Toggle),
+        ],
     }
 }
 
@@ -214,12 +235,15 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
         ModeKind::Night => "✦ Fireflies",
         ModeKind::Beach => "🌊 Sea spray & sand",
         ModeKind::Reef => "🫧 Bubbles",
+        ModeKind::Country => "🌾 Dandelion fluff & hay",
     };
     let mut v = vec![
         Row::Power,
         Row::Set(s("density", amount_label, Times(AMOUNT))),
     ];
-    if m == ModeKind::Beach {
+    // only the window tops collect anything in these two
+    let windows_only = matches!(m, ModeKind::Beach | ModeKind::Country);
+    if windows_only {
         v.push(Row::Set(s("fall_speed", "⇢ Breeze speed", Times(SPEED))));
     } else if m == ModeKind::Reef {
         v.push(Row::Set(s("fall_speed", "⇡ Bubble speed", Times(SPEED))));
@@ -228,10 +252,10 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
     }
     v.push(Row::Layer);
     if piles {
-        v.push(Row::Header(if m == ModeKind::Beach {
-            "sand on windows"
-        } else {
-            "on windows & the ground"
+        v.push(Row::Header(match m {
+            ModeKind::Beach => "sand on windows",
+            ModeKind::Country => "hay on windows",
+            _ => "on windows & the ground",
         }));
         v.push(Row::Set(s(
             "accumulation_rate",
@@ -243,7 +267,7 @@ fn rows(m: ModeKind, tweaked: bool) -> Vec<Row> {
             "▔ Deepest on windows",
             Px(PILE),
         )));
-        if m != ModeKind::Beach {
+        if !windows_only {
             v.push(Row::Set(s(
                 "max_pile_ground",
                 "▁ Deepest on the ground",
@@ -596,15 +620,7 @@ mod tests {
 
     #[test]
     fn every_menu_key_is_a_real_setting_of_the_right_type() {
-        for m in [
-            ModeKind::Snow,
-            ModeKind::Rain,
-            ModeKind::Leaves,
-            ModeKind::Spring,
-            ModeKind::Night,
-            ModeKind::Beach,
-            ModeKind::Reef,
-        ] {
+        for m in ModeKind::ALL {
             let cfg = serde_json::to_value(crate::config::Config::defaults(m)).unwrap();
             for r in rows(m, true) {
                 if let Row::Set(st) = r {

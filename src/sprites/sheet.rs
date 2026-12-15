@@ -359,7 +359,107 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
             ("puff".into(), super::dozer::puff()),
         ],
     ));
+    country_rows(&mut out);
     out
+}
+
+fn country_rows(out: &mut Vec<(&'static str, Vec<(String, Painter)>)>) {
+    use super::{country as ct, countryfolk as cf};
+    let mut c1 = vec![
+        ("meadow".to_string(), ct::meadow(ct::MEADOW_GREEN)),
+        ("fence".into(), ct::fence()),
+        ("seed".into(), ct::seed((1.0, 1.0, 1.0))),
+        ("hay".into(), ct::hay_litter()),
+        ("bale".into(), ct::bale()),
+        ("puddle".into(), ct::puddle()),
+        ("fleck".into(), ct::fleck((0.5, 0.35, 0.25))),
+    ];
+    for v in 0..3 {
+        c1.push((format!("straw {v}"), ct::straw(v)));
+    }
+    for k in 0..ct::WILD {
+        c1.push((format!("flower {k}"), ct::wildflower(k)));
+    }
+    for s in 0..4 {
+        c1.push((format!("dandelion {s}"), ct::dandelion(s)));
+    }
+    for look in [-2, -1, 0, 1, 2] {
+        c1.push((format!("sunflower {look}"), ct::sunflower(look)));
+    }
+    out.push(("countryside", c1));
+    let mut c2 = vec![
+        ("mill".to_string(), ct::mill()),
+        ("sails".into(), ct::sails()),
+        ("barn".into(), ct::barn(0, 0)),
+        ("barn ajar".into(), ct::barn(1, 0)),
+    ];
+    for who in 0..ct::PEEKERS {
+        c2.push((format!("barn open {who}"), ct::barn(2, who)));
+    }
+    out.push(("countryside buildings", c2));
+    let mut c3 = vec![];
+    for s in 0..ct::BALLOONS {
+        c3.push((format!("balloon {s}"), ct::balloon(s)));
+    }
+    for v in 0..ct::CLOUDS {
+        c3.push((format!("cloud {v}"), ct::cloud(v)));
+    }
+    for b in 0..=ct::BITES {
+        c3.push((format!("picnic {b}"), ct::picnic(b)));
+    }
+    for k in 0..ct::LAUNDRY {
+        c3.push((format!("washing {k}"), ct::laundry(k)));
+    }
+    out.push(("countryside things", c3));
+    let mut c4 = vec![];
+    for pose in [
+        "walk1", "walk2", "blink", "moo", "graze1", "graze2", "swish1", "swish2",
+    ] {
+        c4.push((format!("calf {pose}"), cf::calf(pose, 1.0)));
+    }
+    for (i, pose) in ["walk1", "walk2", "hop", "happy", "baa"].iter().enumerate() {
+        c4.push((format!("lamb {pose}"), cf::lamb(pose, i, 1.0)));
+    }
+    for pose in ["walk1", "walk2", "peck", "cluck"] {
+        c4.push((format!("hen {pose}"), cf::hen(pose, 1.0)));
+    }
+    for pose in ["walk1", "walk2", "peck", "peep"] {
+        c4.push((format!("chick {pose}"), cf::chick(pose, 1.0)));
+    }
+    out.push(("countryside folk", c4));
+    let mut c5 = vec![];
+    for pose in ["walk1", "walk2", "happy", "oink", "roll1", "roll2"] {
+        c5.push((
+            format!("piglet {pose}"),
+            cf::piglet(pose, pose == "walk2", 1.0),
+        ));
+    }
+    for pose in ["run1", "run2", "sit", "nibble1", "nibble2", "alert"] {
+        c5.push((format!("mouse {pose}"), cf::mouse(pose, 1.0)));
+    }
+    for pose in ["walk1", "walk2", "fly1", "fly2"] {
+        c5.push((format!("lady {pose}"), cf::ladybug(pose)));
+    }
+    for s in 0..cf::FLY_SCHEMES {
+        c5.push((format!("dragonfly {s}"), cf::dragonfly(s, s, 1.0)));
+    }
+    for (pose, look) in [
+        ("perch", 0),
+        ("perch", 1),
+        ("blink", 0),
+        ("tweet", -1),
+        ("fly1", 0),
+        ("fly2", 0),
+    ] {
+        c5.push((format!("swallow {pose} {look}"), cf::swallow(pose, look)));
+    }
+    c5.push(("tractor".into(), super::dozer::tractor(0)));
+    c5.push(("tractor 2".into(), super::dozer::tractor(1)));
+    c5.push((
+        "words".into(),
+        text::word("moo! oink! cluck! tweet! squeak!", 12.0, (1.0, 0.98, 0.94)),
+    ));
+    out.push(("countryside folk 2", c5));
 }
 
 pub fn render(path: &std::path::Path) -> anyhow::Result<()> {

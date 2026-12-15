@@ -5,6 +5,8 @@
 pub mod beach;
 pub mod beachfolk;
 pub mod core;
+pub mod country;
+pub mod countryfolk;
 pub mod dozer;
 pub mod kinds;
 pub mod leaves;
@@ -49,6 +51,7 @@ pub enum ModeSim {
     Night(night::NightSim),
     Beach(beach::BeachSim),
     Reef(reef::ReefSim),
+    Country(country::CountrySim),
 }
 
 pub enum ModeCtl {
@@ -59,6 +62,7 @@ pub enum ModeCtl {
     Night(night::NightCtl),
     Beach(beach::BeachCtl),
     Reef(reef::ReefCtl),
+    Country(country::CountryCtl),
 }
 
 impl ModeSim {
@@ -67,6 +71,7 @@ impl ModeSim {
         match self {
             ModeSim::Leaves(s) => s.shaken(w, spots),
             ModeSim::Spring(s) => s.shaken(w, spots),
+            ModeSim::Country(s) => s.shaken(w, spots),
             ModeSim::Snow(_) | ModeSim::Rain(_) | ModeSim::Beach(_) => w.shaken_debris(spots),
             // nothing piles up at night or under the sea
             ModeSim::Night(_) | ModeSim::Reef(_) => {}
@@ -117,6 +122,7 @@ impl Engine {
             ModeKind::Night => ModeCtl::Night(night::NightCtl::new(&cfg)),
             ModeKind::Beach => ModeCtl::Beach(beach::BeachCtl::new(&cfg)),
             ModeKind::Reef => ModeCtl::Reef(reef::ReefCtl::new(&cfg)),
+            ModeKind::Country => ModeCtl::Country(country::CountryCtl::new(&cfg)),
         };
         Engine {
             wind: cfg.wind,
@@ -211,6 +217,7 @@ impl Engine {
             ModeKind::Night => ModeSim::Night(night::NightSim::new(&mut world, &self.cfg)),
             ModeKind::Beach => ModeSim::Beach(beach::BeachSim::new(&mut world, &self.cfg)),
             ModeKind::Reef => ModeSim::Reef(reef::ReefSim::new(&mut world, &self.cfg)),
+            ModeKind::Country => ModeSim::Country(country::CountrySim::new(&mut world, &self.cfg)),
         };
         self.monitors.push(Monitor {
             name: name.to_string(),
@@ -400,6 +407,7 @@ impl Engine {
                         ModeSim::Spring(s) => s.wipe(w, a, b, dt, r),
                         ModeSim::Night(s) => s.wipe(w, a, b, dt, r),
                         ModeSim::Reef(s) => s.wipe(w, a, b, dt, r),
+                        ModeSim::Country(s) => s.wipe(w, a, b, dt, r),
                         _ => w.wipe(a, b, dt, r),
                     };
                     if got > 0.0 {
@@ -410,7 +418,8 @@ impl Engine {
                             ModeCtl::Rain(_)
                             | ModeCtl::Night(_)
                             | ModeCtl::Beach(_)
-                            | ModeCtl::Reef(_) => {}
+                            | ModeCtl::Reef(_)
+                            | ModeCtl::Country(_) => {}
                         }
                     }
                 }
@@ -424,6 +433,7 @@ impl Engine {
                 ModeSim::Night(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Beach(s) => s.step(w, cfg, dt, tf, self.wind, now),
                 ModeSim::Reef(s) => s.step(w, cfg, dt, tf, self.wind, now),
+                ModeSim::Country(s) => s.step(w, cfg, dt, tf, self.wind, now),
             }
             let spilled = dozer::step(w, now, dt);
             if !spilled.is_empty() {
@@ -453,6 +463,9 @@ impl Engine {
             ModeCtl::Reef(c) => {
                 c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
             }
+            ModeCtl::Country(c) => {
+                c.on_cursor(&mut self.monitors, &self.cfg, now, cur, dragging, moving)
+            }
         }
         for m in &mut self.monitors {
             self.events.append(&mut m.world.events);
@@ -462,7 +475,7 @@ impl Engine {
 
     /// Build the draw list for one monitor.
     pub fn emit(&mut self, mi: usize, now: f64) {
-        let festive = dozer::festive(self.mode());
+        let look = dozer::look(self.mode());
         let cfg = &self.cfg;
         let sprites = &mut self.sprites;
         let m = &mut self.monitors[mi];
@@ -478,8 +491,9 @@ impl Engine {
             ModeSim::Night(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Beach(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Reef(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
+            ModeSim::Country(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
-        dozer::emit(&m.world, sprites, &mut m.frame, now, festive);
+        dozer::emit(&m.world, sprites, &mut m.frame, now, look);
     }
 
     /// Screen rects (local) that should catch clicks on this monitor.
@@ -626,6 +640,7 @@ impl Engine {
             ModeSim::Night(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Beach(s) => s.on_click(&mut m.world, id, now),
             ModeSim::Reef(s) => s.on_click(&mut m.world, id, now),
+            ModeSim::Country(s) => s.on_click(&mut m.world, id, now),
         }
     }
 
@@ -807,7 +822,9 @@ mod tests {
 #[cfg(test)]
 mod critter_size_tests {
     use crate::sprites::painter::Painter;
-    use crate::sprites::{CRITTER_SCALE, beach as bs, night as nt, reef as rs, spring as sp};
+    use crate::sprites::{
+        CRITTER_SCALE, beach as bs, countryfolk as cf, night as nt, reef as rs, spring as sp,
+    };
 
     /// Box (w, h) round the visibly painted pixels of a finished sprite.
     fn painted(mut p: Painter) -> (f32, f32, u32, u32) {
@@ -958,6 +975,60 @@ mod critter_size_tests {
                 rs::octopus("perch", 0, 0),
                 (rs::OCTO_W, rs::OCTO_H),
             ),
+            (
+                "calf",
+                super::countryfolk::CALF_EXT,
+                cf::calf("walk1", 1.0),
+                (cf::CALF_W, cf::CALF_H),
+            ),
+            (
+                "lamb",
+                super::countryfolk::LAMB_EXT,
+                cf::lamb("stand", 0, 1.0),
+                (cf::LAMB_W, cf::LAMB_H),
+            ),
+            (
+                "hen",
+                super::countryfolk::HEN_EXT,
+                cf::hen("stand", 1.0),
+                (cf::HEN_W, cf::HEN_H),
+            ),
+            (
+                "chick",
+                super::countryfolk::CHICK_EXT,
+                cf::chick("walk1", 1.0),
+                (cf::CHICK_W, cf::CHICK_H),
+            ),
+            (
+                "piglet",
+                super::countryfolk::PIG_EXT,
+                cf::piglet("walk1", false, 1.0),
+                (cf::PIG_W, cf::PIG_H),
+            ),
+            (
+                "field mouse",
+                super::countryfolk::MOUSE_EXT,
+                cf::mouse("sit", 1.0),
+                (cf::MOUSE_W, cf::MOUSE_H),
+            ),
+            (
+                "ladybug",
+                super::countryfolk::LADY_EXT,
+                cf::ladybug("walk1"),
+                (cf::LADY_W, cf::LADY_H),
+            ),
+            (
+                "dragonfly",
+                super::countryfolk::FLY_EXT,
+                cf::dragonfly(0, 1, 1.0),
+                (cf::FLY_W, cf::FLY_H),
+            ),
+            (
+                "swallow",
+                super::countryfolk::SWALLOW_EXT,
+                cf::swallow("perch", 1),
+                (cf::SWALLOW_W, cf::SWALLOW_H),
+            ),
         ];
         for (name, ext, painter, design) in cases {
             let (pw, ph, cw, ch) = painted(painter);
@@ -1010,19 +1081,19 @@ mod critter_size_tests {
     #[test]
     fn only_the_winter_plow_is_festive() {
         use crate::config::ModeKind;
-        for mode in [
-            ModeKind::Rain,
-            ModeKind::Leaves,
-            ModeKind::Spring,
-            ModeKind::Night,
-            ModeKind::Beach,
-            ModeKind::Reef,
-        ] {
-            assert!(!super::dozer::festive(mode), "{mode:?}");
+        use crate::sprites::dozer::Look;
+        for mode in ModeKind::ALL {
+            let want = match mode {
+                ModeKind::Snow => Look::Winter,
+                ModeKind::Country => Look::Tractor,
+                _ => Look::Plain,
+            };
+            assert_eq!(super::dozer::look(mode), want, "{mode:?}");
         }
-        assert!(super::dozer::festive(ModeKind::Snow));
-        let mut plain = crate::sprites::dozer::bulldozer(0, false);
-        let mut fancy = crate::sprites::dozer::bulldozer(0, true);
+        let mut plain = Look::Plain.paint(0);
+        let mut fancy = Look::Winter.paint(0);
+        let mut tractor = Look::Tractor.paint(0);
+        tractor.finish();
         plain.finish();
         fancy.finish();
         assert_eq!(plain.pm.width(), fancy.pm.width());
@@ -1032,6 +1103,10 @@ mod critter_size_tests {
             fancy.pm.data(),
             "the winter plow is dressed up"
         );
+        // the tractor is the same size, so it clears piles the same way
+        assert_eq!(plain.pm.width(), tractor.pm.width());
+        assert_eq!(plain.pm.height(), tractor.pm.height());
+        assert_ne!(plain.pm.data(), tractor.pm.data());
         // it's red: the hood is much redder than it is green or blue
         let hood = plain.pm.pixel(30, 41).unwrap();
         assert!(

@@ -1,0 +1,55 @@
+# hyprseasons: Haystack Hill — a sunny day in the countryside.
+# Apply changes with `hyprseasons reload`.
+
+mode = "country"
+
+density = 1.0              # how much dandelion fluff and blown hay
+wind = 14.0                # the summer breeze (negative blows left)
+accumulation_rate = 1.0    # how fast hay gathers on window tops
+max_pile_window = 14.0     # deepest it gets (px); wipe it off with the cursor or shake the window
+brush_radius = 24.0
+fall_speed = 1.0           # how fast the fluff and hay drift by
+fps = 60
+
+meadow_color = "#73b247"
+seed_color = "#ffffff"
+
+# Along the bottom runs a strip of meadow with wildflowers and picket fence.
+dandelions = true          # click one to puff it; draw a circle to whirl the fluff round
+sunflowers = true          # turn to face the cursor
+windmill = true            # spins up when a gust blows through
+barn = true                # click the doors: somebody's home
+hay_bales = true           # roll them, fling them, click to kick one up
+picnic = true              # click the watermelon for a bite
+washing_line = true        # sways under your widest window, or on posts in the meadow
+balloons = true            # hot air balloons drift by behind your windows
+balloon_interval = [60.0, 180.0]
+summer_clouds = true
+
+# The calf, lambs, hens and piglet take turns: two groups out at once on a wide
+# screen, one on a narrow one.
+calf = true                # grazes and swishes its tail; click for a moo
+lambs = 3                  # hop along in a line (rest the cursor on one to pet it)
+hen = true                 # click her and the chicks scatter, then run back
+chicks = 3
+piglet = true              # rolls in its mud puddle; click for an oink
+mouse = true               # scurries along window tops, nibbles wheat, ducks from a fast cursor
+ladybugs = 2               # climb the window edges; click one and it flies off
+dragonflies = 2            # come to look at a resting cursor
+swallows = 2               # swoop from window to window
+
+monitors = []              # e.g. ["DP-1"]; empty = all monitors
+placement = "front"        # "behind" draws the farm on the wallpaper only, under your windows
+pass_behind_windows = false  # fluff and hay slip behind windows (critters stay on top)
+
+# A wheat field rippling across your PC lighting (needs OpenRGB).
+[rgb]
+enabled = false
+color = "#2f7d1c"
+wheat_colors = ["#3fae2c", "#f5b51e"]  # green to ripe gold
+fluff_color = "#ffffff"    # dandelion fluff twinkling over it
+gust_color = "#ffd24a"     # gusts sweep every strip
+fps = 20
+exclude = []
+reverse = []
+extra_servers = []         # e.g. [6743] to also drive an OpenLinkHub (Corsair iCUE LINK) hub

@@ -11,6 +11,9 @@ struct Recipe {
     base: String,
     #[serde(default)]
     set: Vec<(String, String)>,
+    /// `[file, from, to]`: a colour to swap in one of the base theme's files.
+    #[serde(default)]
+    recolor: Vec<(String, String, String)>,
     #[serde(default)]
     wallpapers: Vec<String>,
 }
@@ -129,6 +132,67 @@ fn insert_key(lines: &mut Vec<String>, blocks: &[&str], leaf: &str, value: &str)
     lines.splice(at..at, add);
 }
 
+/// Swap `#rrggbb` colours, whatever their case, in one go (so a new colour is
+/// never swapped again). An alpha after the colour is kept.
+fn swap_colors(text: &str, swaps: &[(&str, &str)]) -> (String, usize) {
+    let mut out = String::with_capacity(text.len());
+    let (mut rest, mut n) = (text, 0);
+    while let Some(i) = rest.find('#') {
+        out.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let hit = rest
+            .get(..7)
+            .and_then(|c| swaps.iter().find(|(from, _)| from.eq_ignore_ascii_case(c)));
+        match hit {
+            Some((_, to)) => {
+                out.push_str(to);
+                rest = &rest[7..];
+                n += 1;
+            }
+            None => {
+                out.push('#');
+                rest = &rest[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    (out, n)
+}
+
+/// Apply a recipe's `recolor` list to the files in a built theme.
+fn recolor(out: &Path, list: &[(String, String, String)]) -> Result<usize> {
+    let hex = |c: &str| {
+        c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit())
+    };
+    let mut files: Vec<&str> = vec![];
+    for (file, from, to) in list {
+        if !hex(from) || !hex(to) {
+            bail!("recolor: {from} -> {to}: colours must look like #rrggbb");
+        }
+        if file.contains('/') {
+            bail!("recolor: {file}: just the name of a file in the theme");
+        }
+        if !files.contains(&file.as_str()) {
+            files.push(file);
+        }
+    }
+    let mut n = 0;
+    for file in files {
+        let path = out.join(file);
+        let text = std::fs::read_to_string(&path)
+            .with_context(|| format!("recolor: the base theme has no {file}"))?;
+        let swaps: Vec<(&str, &str)> = list
+            .iter()
+            .filter(|l| l.0 == file)
+            .map(|l| (l.1.as_str(), l.2.as_str()))
+            .collect();
+        let (text, k) = swap_colors(&text, &swaps);
+        std::fs::write(&path, text)?;
+        n += k;
+    }
+    Ok(n)
+}
+
 pub fn make(recipe_dir: &Path, themes: &Path, force: bool) -> Result<PathBuf> {
     let recipe: Recipe = toml::from_str(
         &std::fs::read_to_string(recipe_dir.join("recipe.toml")).context("reading recipe.toml")?,
@@ -160,6 +224,10 @@ pub fn make(recipe_dir: &Path, themes: &Path, force: bool) -> Result<PathBuf> {
         out.display(),
         recipe.base
     );
+    if !recipe.recolor.is_empty() {
+        let n = recolor(&out, &recipe.recolor)?;
+        println!("  {n} colour(s) swapped in its terminal, bar and launcher");
+    }
     std::fs::copy(
         recipe_dir.join("hyprseasons.toml"),
         out.join("hyprseasons.toml"),
@@ -259,6 +327,78 @@ mod tests {
     }
 
     #[test]
+    fn recolor_swaps_only_the_listed_colours_once() {
+        let text = "a #EFF1F5\nb #eff1f5ff;\nc #4C4F69\nd #123456\n# a comment #\n";
+        let (t, n) = swap_colors(text, &[("#eff1f5", "#4c4f69"), ("#4c4f69", "#ffffff")]);
+        assert_eq!(n, 3);
+        // swapped in one go: the new #4c4f69 isn't swapped again
+        assert_eq!(
+            t,
+            "a #4c4f69\nb #4c4f69ff;\nc #ffffff\nd #123456\n# a comment #\n"
+        );
+        assert_eq!(swap_colors(text, &[]), (text.to_string(), 0));
+    }
+
+    /// Every text colour in Haystack Hill can be read on its background.
+    #[test]
+    fn haystack_hill_text_is_readable() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("themes/haystack-hill");
+        let text = std::fs::read_to_string(dir.join("recipe.toml")).unwrap();
+        let recipe: Recipe = toml::from_str(&text).unwrap();
+        let spot: toml::Table = toml::from_str(&text).unwrap();
+        let lum = |c: &str| {
+            let v = crate::util::rgb(c);
+            let f = |x: f32| {
+                if x <= 0.04045 {
+                    x / 12.92
+                } else {
+                    ((x + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * f(v[0]) + 0.7152 * f(v[1]) + 0.0722 * f(v[2])
+        };
+        let check = |what: &str, fg: &str, bg: &str| {
+            let (a, b) = (lum(fg).max(lum(bg)), lum(fg).min(lum(bg)));
+            let k = (a + 0.05) / (b + 0.05);
+            assert!(k >= 4.5, "{what}: {fg} on {bg} is {k:.2}:1");
+        };
+        let to = |file: &str, from: &str| -> String {
+            recipe
+                .recolor
+                .iter()
+                .find(|l| l.0 == file && l.1 == from)
+                .unwrap_or_else(|| panic!("{file} {from}"))
+                .2
+                .clone()
+        };
+        let k = |from: &str| to("kitty.theme", from);
+        let cream = k("#eff1f5");
+        for from in [
+            "#4c4f69", "#6c6f85", "#acb0be", "#7287fd", "#1e66f5", "#d20f39", "#40a02b", "#df8e1d",
+            "#ea76cb", "#179299",
+        ] {
+            check("terminal", &k(from), &cream);
+        }
+        for from in ["#dc8a78", "#8839ef", "#1e66f5", "#209fb5"] {
+            check("terminal, on an accent", &cream, &k(from));
+        }
+        check("other tabs", &k("#4c4f69"), &k("#9ca0b0"));
+        let b = |from: &str| to("waybar.theme", from);
+        check("bar", &b("#4c4f69"), &b("#9ca0b0"));
+        check("bar, active", &b("#dce0e8"), &b("#5c5f77"));
+        check("bar, hover", &b("#dce0e8"), &b("#dc8a78"));
+        let r = |from: &str| to("rofi.theme", from);
+        check("launcher", &r("#4c4f69"), &r("#dce0e8"));
+        check("launcher, chosen", &r("#eff1f5"), &r("#dd7878"));
+        let s = |key: &str| spot["spicetify"][key].as_str().unwrap().to_string();
+        for bg in ["main", "sidebar", "player", "card"] {
+            check("spotify", &s("text"), &s(bg));
+            check("spotify, small print", &s("subtext"), &s(bg));
+        }
+        check("spotify, nav", &s("nav-active-text"), &s("nav-active"));
+    }
+
+    #[test]
     fn builds_a_theme() {
         let tmp = std::env::temp_dir().join(format!("hyprseasons-theme-{}", std::process::id()));
         let themes = tmp.join("themes");
@@ -270,6 +410,7 @@ mod tests {
             "decoration {\n    render_power = 5\n}\n",
         )
         .unwrap();
+        std::fs::write(base.join("kitty.theme"), "background #EFF1F5\n").unwrap();
         std::fs::write(themes.join("Other/wallpapers/snow.png"), b"png").unwrap();
         let recipe = tmp.join("recipe");
         std::fs::create_dir_all(&recipe).unwrap();
@@ -288,6 +429,17 @@ mod tests {
         assert!(out.join("wallpapers/snow.png").exists());
         assert!(out.join("wall.set").exists());
         assert!(make(&recipe, &themes, false).is_err());
+        // without a `recolor` list the base's other files come over untouched
+        let kitty = || std::fs::read_to_string(out.join("kitty.theme")).unwrap();
+        assert_eq!(kitty(), "background #EFF1F5\n");
+        let text = std::fs::read_to_string(recipe.join("recipe.toml")).unwrap();
+        std::fs::write(
+            recipe.join("recipe.toml"),
+            format!("{text}recolor = [[\"kitty.theme\", \"#eff1f5\", \"#fff9e8\"]]\n"),
+        )
+        .unwrap();
+        make(&recipe, &themes, true).unwrap();
+        assert_eq!(kitty(), "background #fff9e8\n");
         let _ = std::fs::remove_dir_all(&tmp);
     }
 }

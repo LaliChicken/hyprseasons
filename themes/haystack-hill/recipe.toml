@@ -1,0 +1,91 @@
+# Built by: hyprseasons make-theme themes/haystack-hill
+name = "Haystack Hill"
+base = "Catppuccin Latte"      # GTK theme, icons and cursor come from here
+
+# hypr.theme settings. "block:key" adds the key to that block if the base
+# theme doesn't have it yet.
+set = [
+  ["col.active_border", "rgba(6fb02cff) rgba(f5b51eff) 45deg # clover to sunflower"],
+  ["col.inactive_border", "rgba(a9c26a88) rgba(e8cf8a88) 45deg"],
+  ["col.border_active", "rgba(6fb02cff) rgba(f5b51eff) 45deg"],
+  ["col.border_inactive", "rgba(a9c26a88) rgba(e8cf8a88) 45deg"],
+  ["col.border_locked_active", "rgba(6fb02cff) rgba(f5b51eff) 45deg"],
+  ["col.border_locked_inactive", "rgba(a9c26a88) rgba(e8cf8a88) 45deg"],
+  # lightly frosted: the fields show through a little
+  ["decoration:active_opacity", "0.93"],
+  ["decoration:inactive_opacity", "0.87"],
+  ["decoration:blur:size", "8"],
+  ["decoration:blur:passes", "3"],
+  ["decoration:blur:vibrancy", "0.2"],
+  ["decoration:blur:noise", "0.012"],
+  ["decoration:blur:brightness", "1.05"],
+]
+
+# Colours swapped in the base theme's other files: ["file", "from", "to"].
+# Warm cream instead of Latte's cool grey; every text colour keeps a contrast
+# of at least 4.5:1 on its background.
+recolor = [
+  # terminal
+  ["kitty.theme", "#eff1f5", "#fff9e8"],  # background, text on accents
+  ["kitty.theme", "#4c4f69", "#453f2c"],  # text
+  ["kitty.theme", "#6c6f85", "#6b6348"],
+  ["kitty.theme", "#acb0be", "#756c50"],
+  ["kitty.theme", "#dc8a78", "#b0540c"],  # cursor and selection
+  ["kitty.theme", "#8839ef", "#467416"],  # active tab and border
+  ["kitty.theme", "#7c7f93", "#b3a87e"],
+  ["kitty.theme", "#9ca0b0", "#e6dab2"],  # other tabs
+  ["kitty.theme", "#bcc0cc", "#f3e9cb"],
+  ["kitty.theme", "#7287fd", "#2a62a6"],
+  ["kitty.theme", "#1e66f5", "#2a62a6"],
+  ["kitty.theme", "#d20f39", "#b8291f"],
+  ["kitty.theme", "#e64553", "#b8291f"],
+  ["kitty.theme", "#40a02b", "#467416"],
+  ["kitty.theme", "#df8e1d", "#8c5a00"],
+  ["kitty.theme", "#ea76cb", "#a63f78"],
+  ["kitty.theme", "#179299", "#1d7068"],
+  ["kitty.theme", "#209fb5", "#1d7068"],
+  # bar
+  ["waybar.theme", "#9ca0b0", "#fdf3d2"],
+  ["waybar.theme", "#4c4f69", "#453f2c"],
+  ["waybar.theme", "#5c5f77", "#467416"],
+  ["waybar.theme", "#dce0e8", "#fff9e8"],
+  ["waybar.theme", "#dc8a78", "#b0540c"],
+  # launcher (its alpha is kept)
+  ["rofi.theme", "#dce0e8", "#fff6da"],
+  ["rofi.theme", "#4c4f69", "#453f2c"],
+  ["rofi.theme", "#9ca0b0", "#a9c26a"],
+  ["rofi.theme", "#8839ef", "#467416"],
+  ["rofi.theme", "#dd7878", "#467416"],
+  ["rofi.theme", "#eff1f5", "#fff9e8"],
+]
+
+# Wallpapers copied from other HyDE themes if you have them ("Theme/file").
+# The first one found becomes the default.
+wallpapers = [
+  "Pixel Dream/tree.png",
+]
+
+# Spotify colours (via Spicetify; set up with `hyprseasons spicetify`).
+# `season` picks the seasonal touches in contrib/spicetify/hyprseasons.css.
+[spicetify]
+text               = "#453f2c"
+subtext            = "#6f664a"
+nav-active-text    = "#3d6811"
+main               = "#fffaec"
+sidebar            = "#f6f1d6"
+player             = "#f6f1d6"
+card               = "#f3ecca"
+shadow             = "#ddd3a6"
+main-secondary     = "#efe7c4"
+button             = "#4f8219"
+button-secondary   = "#e08a1a"
+button-active      = "#b0540c"
+button-disabled    = "#cfc8a8"
+nav-active         = "#e2ebb8"
+play-button        = "#4f8219"
+tab-active         = "#e2ebb8"
+notification       = "#467416"
+notification-error = "#b8291f"
+playback-bar       = "#4f8219"
+misc               = "#a89e78"
+season             = "#000008"

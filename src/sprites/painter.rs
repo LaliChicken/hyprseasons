@@ -306,6 +306,20 @@ impl Painter {
     pub fn fill(&mut self, c: Rgba) {
         self.fill_src(Src::Solid(c), false);
     }
+    /// Cut the path out of what's been painted so far.
+    pub fn erase(&mut self) {
+        if let Some(path) = self.take_path(false) {
+            let mut paint = self.paint_for(&Src::Solid((0.0, 0.0, 0.0, 1.0)));
+            paint.blend_mode = tiny_skia::BlendMode::DestinationOut;
+            self.pm.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                Transform::identity(),
+                self.clip.as_ref(),
+            );
+        }
+    }
     pub fn fill_shader(&mut self, s: Shader<'static>) {
         self.fill_src(Src::Shader(s), false);
     }

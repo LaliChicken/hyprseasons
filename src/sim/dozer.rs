@@ -5,7 +5,10 @@
 
 use super::core::{BIN, Pile, World};
 use crate::render::frame::{Frame, Inst};
-use crate::sprites::{self, Sprites, dozer as sp};
+use crate::sprites::{
+    self, Sprites,
+    dozer::{self as sp, Look},
+};
 
 const GROUND_SPEED: f32 = 220.0;
 const WIN_SPEED: f32 = 140.0;
@@ -244,14 +247,18 @@ pub fn step(w: &mut World, now: f64, dt: f32) -> Vec<(f32, f32, f32)> {
     spilled
 }
 
-/// The plow wears its winter finery (roof snow, fairy lights, a wreath)
-/// only in the snow season.
-pub fn festive(mode: crate::config::ModeKind) -> bool {
-    mode == crate::config::ModeKind::Snow
+/// The plow wears its winter finery (roof snow, fairy lights, a wreath) only
+/// in the snow season; in the countryside a little tractor comes instead.
+pub fn look(mode: crate::config::ModeKind) -> Look {
+    use crate::config::ModeKind;
+    match mode {
+        ModeKind::Snow => Look::Winter,
+        ModeKind::Country => Look::Tractor,
+        _ => Look::Plain,
+    }
 }
 
-/// `festive`: the winter plow, with snow on its roof, fairy lights and a wreath.
-pub fn emit(w: &World, sp_: &mut Sprites, f: &mut Frame, now: f64, festive: bool) {
+pub fn emit(w: &World, sp_: &mut Sprites, f: &mut Frame, now: f64, look: Look) {
     for d in &w.dozers {
         let (left, base) = match &d.on {
             None => (0.0, w.h),
@@ -278,9 +285,7 @@ pub fn emit(w: &World, sp_: &mut Sprites, f: &mut Frame, now: f64, festive: bool
         } else {
             0
         };
-        let reg = sp_.get(&format!("dozer:{frame}:{festive}"), || {
-            sp::bulldozer(frame, festive)
-        });
+        let reg = sp_.get(&format!("dozer:{frame}:{look:?}"), || look.paint(frame));
         let (dw, dh) = (reg.w * d.scale, reg.h * d.scale);
         let bx = left + d.x;
         let bob = if moving {
@@ -377,12 +382,10 @@ mod tests {
 
     #[test]
     fn bulldozing_works_in_every_season() {
-        for mode in [
-            ModeKind::Snow,
-            ModeKind::Rain,
-            ModeKind::Leaves,
-            ModeKind::Spring,
-        ] {
+        for mode in ModeKind::ALL {
+            if matches!(mode, ModeKind::Night | ModeKind::Reef) {
+                continue; // nothing piles up there
+            }
             let mut cfg = Config::defaults(mode);
             cfg.accumulation_rate = 0.0; // only what's there now
             let cap = cfg.max_pile_window;

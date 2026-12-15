@@ -122,6 +122,29 @@ clam = true
 treasure = true
 coral_castle = true
 
+# country (haystack hill)
+meadow_color = "#73b247"
+seed_color = "#ffffff"
+calf = true
+lambs = 3
+hen = true
+chicks = 3
+piglet = true
+mouse = true
+ladybugs = 2
+dragonflies = 2
+swallows = 2
+dandelions = true
+sunflowers = true
+windmill = true
+barn = true
+hay_bales = true
+balloons = true
+balloon_interval = [60.0, 180.0]
+summer_clouds = true
+picnic = true
+washing_line = true
+
 [rgb]
 enabled = false
 fps = 20
@@ -146,6 +169,8 @@ foam_color = "#f2feff"
 glint_color = "#ffd66b"
 reef_colors = ["#2fc4f2", "#ff7f96", "#b79cf5"]
 bubble_color = "#eafcff"
+wheat_colors = ["#3fae2c", "#f5b51e"]
+fluff_color = "#ffffff"
 "##;
 
 const RAIN: &str = r##"
@@ -203,6 +228,16 @@ brush_radius = 26.0
 color = "#0a5fae"
 "##;
 
+const COUNTRY: &str = r##"
+wind = 14.0
+max_pile_window = 14.0
+max_pile_ground = 0.0
+brush_radius = 24.0
+[rgb]
+color = "#2f7d1c"
+gust_color = "#ffd24a"
+"##;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModeKind {
     Snow,
@@ -212,9 +247,23 @@ pub enum ModeKind {
     Night,
     Beach,
     Reef,
+    Country,
 }
 
 impl ModeKind {
+    /// Every season, in the order they were added.
+    #[cfg(test)]
+    pub const ALL: [ModeKind; 8] = [
+        ModeKind::Snow,
+        ModeKind::Rain,
+        ModeKind::Leaves,
+        ModeKind::Spring,
+        ModeKind::Night,
+        ModeKind::Beach,
+        ModeKind::Reef,
+        ModeKind::Country,
+    ];
+
     pub fn parse(s: &str) -> Option<ModeKind> {
         match s.trim().to_ascii_lowercase().as_str() {
             "snow" | "winter" => Some(ModeKind::Snow),
@@ -226,6 +275,7 @@ impl ModeKind {
             }
             "beach" | "coast" | "coastal" | "seaside" | "summer" | "shore" => Some(ModeKind::Beach),
             "reef" | "coral" | "underwater" | "ocean" | "lagoon" => Some(ModeKind::Reef),
+            "country" | "countryside" | "farm" | "meadow" | "hay" => Some(ModeKind::Country),
             _ => None,
         }
     }
@@ -239,6 +289,7 @@ impl ModeKind {
             ModeKind::Night => "night",
             ModeKind::Beach => "beach",
             ModeKind::Reef => "reef",
+            ModeKind::Country => "country",
         }
     }
 }
@@ -268,6 +319,8 @@ pub struct RgbConfig {
     pub glint_color: String,
     pub reef_colors: Vec<String>,
     pub bubble_color: String,
+    pub wheat_colors: Vec<String>,
+    pub fluff_color: String,
 }
 
 #[derive(Deserialize, Serialize, Clone, Debug)]
@@ -383,6 +436,28 @@ pub struct Config {
     pub clam: bool,
     pub treasure: bool,
     pub coral_castle: bool,
+    // country
+    pub meadow_color: String,
+    pub seed_color: String,
+    pub calf: bool,
+    pub lambs: u32,
+    pub hen: bool,
+    pub chicks: u32,
+    pub piglet: bool,
+    pub mouse: bool,
+    pub ladybugs: u32,
+    pub dragonflies: u32,
+    pub swallows: u32,
+    pub dandelions: bool,
+    pub sunflowers: bool,
+    pub windmill: bool,
+    pub barn: bool,
+    pub hay_bales: bool,
+    pub balloons: bool,
+    pub balloon_interval: [f32; 2],
+    pub summer_clouds: bool,
+    pub picnic: bool,
+    pub washing_line: bool,
     pub rgb: RgbConfig,
 }
 
@@ -443,6 +518,7 @@ impl Config {
             ModeKind::Night => NIGHT,
             ModeKind::Beach => BEACH,
             ModeKind::Reef => REEF,
+            ModeKind::Country => COUNTRY,
         };
         merge(
             &mut t,
@@ -542,6 +618,11 @@ fn normalise(v: toml::Value) -> toml::Value {
         "moths",
         "crabs",
         "hatchlings",
+        "lambs",
+        "chicks",
+        "ladybugs",
+        "dragonflies",
+        "swallows",
         "extra_servers",
     ];
     fn walk(key: &str, v: toml::Value) -> toml::Value {
@@ -596,6 +677,15 @@ mod tests {
         assert_eq!((r.max_pile_window, r.max_pile_ground), (0.0, 0.0));
         assert_eq!((r.jellyfish, r.seahorses, r.fish_schools), (3, 2, 2));
         assert_eq!(ModeKind::parse("Coral"), Some(ModeKind::Reef));
+        let c = Config::defaults(ModeKind::Country);
+        assert_eq!((c.max_pile_window, c.max_pile_ground), (14.0, 0.0));
+        assert_eq!((c.lambs, c.chicks, c.swallows), (3, 3, 2));
+        for word in ["country", "Countryside", "farm", "meadow", "hay"] {
+            assert_eq!(ModeKind::parse(word), Some(ModeKind::Country), "{word}");
+        }
+        for m in ModeKind::ALL {
+            assert_eq!(ModeKind::parse(m.name()), Some(m));
+        }
         assert!(Config::from_str("placement = \"Behind\"").unwrap().behind());
     }
 

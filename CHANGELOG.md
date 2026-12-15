@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- An eighth season, a sunny **countryside** (`mode = "country"`), and its HyDE
+  theme **Haystack Hill** (warm cream and clover green on Catppuccin Latte).
+  Dandelion fluff floats over a meadow with wildflowers and picket fence, and
+  gusts of hay settle on window tops. There's a calf, lambs, a hen and chicks,
+  a piglet, a field mouse, ladybugs, dragonflies and swallows, plus a barn, a
+  windmill, sunflowers, hay bales, a picnic, a washing line and hot air
+  balloons. A red tractor clears the hay. OpenRGB gets a rippling wheat field,
+  and Spotify gets its own look.
+- Theme recipes can swap colours in the base theme's terminal, bar and
+  launcher files with an optional `recolor` list.
+
 - Cuter, more detailed critters in every season. They're drawn about 25%
   bigger and painted at twice the resolution then smoothed down, so edges
   are soft instead of stair-stepped. They have soft shading, fur tufts,

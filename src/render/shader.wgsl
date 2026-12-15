@@ -117,6 +117,14 @@ fn fs_pile(v: PileOut) -> @location(0) vec4<f32> {
     let t = fract(v.screen / u.litter_size);
     let uv = mix(u.litter_uv.xy, u.litter_uv.zw, t);
     var c = textureSample(atlas, samp, uv);
+    if (style > 4.5) {
+        // hay: golden, shadowy between the strands lower down, sunny on top
+        c = vec4<f32>(mix(c.rgb, vec3<f32>(0.62, 0.4, 0.12) * c.a, v.grad * 0.34), c.a);
+        c = vec4<f32>(mix(c.rgb, vec3<f32>(1.0, 0.86, 0.42) * c.a, 0.22), c.a);
+        let sun = rim * step(0.8, h) * 0.5;
+        c = vec4<f32>(mix(c.rgb, vec3<f32>(1.0, 0.94, 0.66) * c.a, sun), c.a);
+        return c;
+    }
     if (style > 3.5) {
         // sand: warmer and darker underneath, a sunlit rim on top
         c = vec4<f32>(mix(c.rgb, vec3<f32>(0.55, 0.38, 0.22) * c.a, v.grad * 0.35), c.a);

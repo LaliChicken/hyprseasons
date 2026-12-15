@@ -47,6 +47,19 @@ pub enum Kind {
     Clam(Clam),
     Chest(Chest),
     Palace(Palace),
+    Calf(Calf),
+    Lamb(Flock),
+    Hen(Flock),
+    Chick(Flock),
+    Piglet(Piglet),
+    Mouse(Mouse),
+    Ladybug(Ladybug),
+    Dragonfly(Butterfly),
+    Swallow(Owl),
+    Bale(BeachBall),
+    Barn(Barn),
+    Picnic(Picnic),
+    Dandelion(Dandelion),
 }
 
 #[derive(Clone, Debug, Default)]
@@ -620,4 +633,124 @@ pub struct Chest {
 pub struct Palace {
     pub home: f32,
     pub lit_at: f64,
+}
+
+// ───────────── haystack hill ─────────────
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CalfState {
+    Walk,
+    Graze,
+    Stand,
+}
+
+#[derive(Clone, Debug)]
+pub struct Calf {
+    pub state: CalfState,
+    pub facing: f32,
+    pub until: f64,
+    pub moo_until: f64,
+    pub next_heart: f64,
+}
+
+/// A lamb, hen or chick: a leader and a line of little ones behind it.
+#[derive(Clone, Debug)]
+pub struct Flock {
+    /// 0 for the leader.
+    pub slot: usize,
+    /// The leader's id.
+    pub family: BodyId,
+    pub facing: f32,
+    /// Where the leader has walked, newest first.
+    pub trail: std::collections::VecDeque<f32>,
+    pub moving: bool,
+    /// The leader stands about (grazing, pecking) until then.
+    pub stop_until: f64,
+    pub next_stop: f64,
+    /// Baa, cluck or peep.
+    pub call_until: f64,
+    /// Startled: running away from the cursor until then.
+    pub scatter_until: f64,
+    pub petted: bool,
+    pub next_heart: f64,
+    pub phase: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PigState {
+    Trot,
+    Stand,
+    /// Off to the puddle.
+    ToMud,
+    Roll,
+}
+
+#[derive(Clone, Debug)]
+pub struct Piglet {
+    pub state: PigState,
+    pub facing: f32,
+    pub until: f64,
+    pub next_mud: f64,
+    pub muddy_until: f64,
+    pub oink_until: f64,
+    pub petted: bool,
+    pub next_heart: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MouseState {
+    Run,
+    Sit,
+    Nibble,
+    /// Ducked down behind its window, waiting for the cursor to go.
+    Hide,
+}
+
+#[derive(Clone, Debug)]
+pub struct Mouse {
+    pub state: MouseState,
+    pub facing: f32,
+    pub until: f64,
+    pub next_move: f64,
+    pub squeak_until: f64,
+    /// 0 in plain sight .. 1 right down behind the window.
+    pub duck: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Ladybug {
+    /// The window it's climbing, and how far round: up the left side, along
+    /// the top and down the right.
+    pub addr: Option<String>,
+    pub along: f32,
+    pub dir: f32,
+    pub until: f64,
+    pub resting: bool,
+    /// Flying since then, from there.
+    pub fly: Option<(f64, (f32, f32))>,
+    pub rot: f32,
+    pub phase: f32,
+}
+
+#[derive(Clone, Debug)]
+pub struct Barn {
+    pub home: f32,
+    pub open_at: f64,
+    pub who: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Picnic {
+    pub home: f32,
+    pub bites: usize,
+    pub bite_at: f64,
+}
+
+#[derive(Clone, Debug)]
+pub struct Dandelion {
+    pub home: f32,
+    /// 0 a yellow flower, 1 full of fluff, 2 half blown, 3 bare.
+    pub stage: usize,
+    pub since: f64,
+    pub phase: f32,
 }
