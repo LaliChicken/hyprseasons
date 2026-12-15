@@ -462,6 +462,7 @@ impl Engine {
 
     /// Build the draw list for one monitor.
     pub fn emit(&mut self, mi: usize, now: f64) {
+        let festive = dozer::festive(self.mode());
         let cfg = &self.cfg;
         let sprites = &mut self.sprites;
         let m = &mut self.monitors[mi];
@@ -478,7 +479,7 @@ impl Engine {
             ModeSim::Beach(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
             ModeSim::Reef(s) => s.emit(&m.world, cfg, sprites, &mut m.frame, now),
         }
-        dozer::emit(&m.world, sprites, &mut m.frame, now);
+        dozer::emit(&m.world, sprites, &mut m.frame, now, festive);
     }
 
     /// Screen rects (local) that should catch clicks on this monitor.
@@ -800,5 +801,242 @@ mod tests {
         assert!(cfg.mask_windows());
         cfg.placement = "behind".into();
         assert!(!cfg.mask_windows(), "already under the windows");
+    }
+}
+
+#[cfg(test)]
+mod critter_size_tests {
+    use crate::sprites::painter::Painter;
+    use crate::sprites::{CRITTER_SCALE, beach as bs, night as nt, reef as rs, spring as sp};
+
+    /// Box (w, h) round the visibly painted pixels of a finished sprite.
+    fn painted(mut p: Painter) -> (f32, f32, u32, u32) {
+        p.finish();
+        let (w, h) = (p.pm.width(), p.pm.height());
+        let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
+        for (i, px) in p.pm.data().chunks(4).enumerate() {
+            if px[3] > 40 {
+                let (x, y) = (i as u32 % w, i as u32 / w);
+                x0 = x0.min(x);
+                y0 = y0.min(y);
+                x1 = x1.max(x);
+                y1 = y1.max(y);
+            }
+        }
+        ((x1 + 1 - x0) as f32, (y1 + 1 - y0) as f32, w, h)
+    }
+
+    /// (name, hit box, a typical pose, design size before scaling)
+    type Case = (&'static str, [f32; 4], Painter, (f32, f32));
+
+    #[test]
+    fn hit_boxes_grow_with_their_sprites() {
+        let cases: Vec<Case> = vec![
+            (
+                "butterfly",
+                super::springfolk::BFLY_EXT,
+                sp::butterfly(0, 0, 1.0),
+                (28.0, 24.0),
+            ),
+            (
+                "bee",
+                super::springfolk::BEE_EXT,
+                sp::bee(0, false, 1.0),
+                (26.0, 22.0),
+            ),
+            (
+                "mama duck",
+                super::springfolk::MAMA_EXT,
+                sp::duck(true, "walk1", 1.0),
+                (40.0, 34.0),
+            ),
+            (
+                "duckling",
+                super::springfolk::BABY_EXT,
+                sp::duck(false, "walk1", 1.0),
+                (22.0, 20.0),
+            ),
+            (
+                "fox",
+                super::nightfolk::FOX_EXT,
+                nt::fox("walk1", 1.0),
+                (nt::FOX_W, nt::FOX_H),
+            ),
+            (
+                "raccoon",
+                super::nightfolk::COON_EXT,
+                nt::raccoon("walk1", 1.0),
+                (nt::COON_W, nt::COON_H),
+            ),
+            (
+                "cricket",
+                super::nightfolk::CRICKET_EXT,
+                nt::cricket("sit", 1.0),
+                (nt::CRICKET_W, nt::CRICKET_H),
+            ),
+            (
+                "moth",
+                super::nightfolk::MOTH_EXT,
+                nt::moth(0, 1.0),
+                (30.0, 30.0),
+            ),
+            (
+                "bat",
+                super::nightfolk::BAT_FLY_EXT,
+                nt::bat("fly1"),
+                (nt::BAT_FLY_W, nt::BAT_FLY_H),
+            ),
+            (
+                "hanging bat",
+                super::nightfolk::BAT_HANG_EXT,
+                nt::bat("hang"),
+                (nt::BAT_HANG_W, nt::BAT_HANG_H),
+            ),
+            (
+                "owl",
+                super::nightfolk::OWL_EXT,
+                nt::owl("perch", 0),
+                (nt::OWL_W, nt::OWL_H),
+            ),
+            (
+                "crab",
+                super::beachfolk::CRAB_EXT,
+                bs::crab("walk1", 0),
+                (bs::CRAB_W, bs::CRAB_H),
+            ),
+            (
+                "hermit",
+                super::beachfolk::HERMIT_EXT,
+                bs::hermit("walk1", 1.0),
+                (bs::HERMIT_W, bs::HERMIT_H),
+            ),
+            (
+                "gull",
+                super::beachfolk::GULL_EXT,
+                bs::gull("perch", 0),
+                (bs::GULL_W, bs::GULL_H),
+            ),
+            (
+                "hatchling",
+                super::beachfolk::HATCH_EXT,
+                bs::hatchling("walk1", 1.0),
+                (bs::HATCH_W, bs::HATCH_H),
+            ),
+            (
+                "otter",
+                super::beachfolk::OTTER_EXT,
+                bs::otter("float"),
+                (bs::OTTER_W, bs::OTTER_H),
+            ),
+            (
+                "seal",
+                super::beachfolk::SEAL_EXT,
+                bs::seal("rest", 1.0),
+                (bs::SEAL_W, bs::SEAL_H),
+            ),
+            (
+                "whale",
+                super::reeffolk::WHALE_EXT,
+                rs::whale("swim1"),
+                (rs::WHALE_W, rs::WHALE_H),
+            ),
+            (
+                "turtle",
+                super::reeffolk::TURTLE_EXT,
+                rs::turtle("swim1"),
+                (rs::TURTLE_W, rs::TURTLE_H),
+            ),
+            (
+                "jellyfish",
+                super::reeffolk::JELLY_EXT,
+                rs::jelly("a", 0),
+                (rs::JELLY_W, rs::JELLY_H),
+            ),
+            (
+                "octopus",
+                super::reeffolk::OCTO_EXT,
+                rs::octopus("perch", 0, 0),
+                (rs::OCTO_W, rs::OCTO_H),
+            ),
+        ];
+        for (name, ext, painter, design) in cases {
+            let (pw, ph, cw, ch) = painted(painter);
+            // the canvas is the design, scaled up (supersampling undone)
+            assert_eq!(
+                cw,
+                (design.0 * CRITTER_SCALE) as u32,
+                "{name}: canvas width"
+            );
+            assert_eq!(
+                ch,
+                (design.1 * CRITTER_SCALE) as u32,
+                "{name}: canvas height"
+            );
+            // and the hit box still covers most of what's painted, as it did
+            // before the redraw (an unscaled box would fall well short)
+            let (kw, kh) = (ext[2] / pw, ext[3] / ph);
+            assert!(
+                kw > 0.72 && kw < 1.7,
+                "{name}: hit box {} wide for {pw} px of art",
+                ext[2]
+            );
+            assert!(
+                kh > 0.72 && kh < 1.7,
+                "{name}: hit box {} tall for {ph} px of art",
+                ext[3]
+            );
+        }
+    }
+
+    #[test]
+    fn supersampled_sprites_keep_their_size() {
+        let mut p = Painter::hires(31, 17);
+        assert_eq!((p.pm.width(), p.pm.height()), (62, 34));
+        p.circle(15.0, 8.0, 6.3);
+        p.fill((1.0, 0.5, 0.2, 1.0));
+        p.finish();
+        assert_eq!((p.pm.width(), p.pm.height()), (31, 17));
+        // the disc kept its place and size, with soft edges
+        let px = |x: u32, y: u32| p.pm.pixel(x, y).unwrap().alpha();
+        assert_eq!(px(15, 8), 255);
+        assert_eq!(px(2, 2), 0);
+        let edge = px(21, 8);
+        assert!(edge > 0 && edge < 255, "edge pixel is blended: {edge}");
+        // finishing twice is harmless
+        p.finish();
+        assert_eq!((p.pm.width(), p.pm.height()), (31, 17));
+    }
+
+    #[test]
+    fn only_the_winter_plow_is_festive() {
+        use crate::config::ModeKind;
+        for mode in [
+            ModeKind::Rain,
+            ModeKind::Leaves,
+            ModeKind::Spring,
+            ModeKind::Night,
+            ModeKind::Beach,
+            ModeKind::Reef,
+        ] {
+            assert!(!super::dozer::festive(mode), "{mode:?}");
+        }
+        assert!(super::dozer::festive(ModeKind::Snow));
+        let mut plain = crate::sprites::dozer::bulldozer(0, false);
+        let mut fancy = crate::sprites::dozer::bulldozer(0, true);
+        plain.finish();
+        fancy.finish();
+        assert_eq!(plain.pm.width(), fancy.pm.width());
+        assert_eq!(plain.pm.height(), fancy.pm.height());
+        assert_ne!(
+            plain.pm.data(),
+            fancy.pm.data(),
+            "the winter plow is dressed up"
+        );
+        // it's red: the hood is much redder than it is green or blue
+        let hood = plain.pm.pixel(30, 41).unwrap();
+        assert!(
+            hood.red() > hood.green() * 2 && hood.red() > hood.blue() * 2,
+            "{hood:?}"
+        );
     }
 }

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Cuter, more detailed critters in every season. They're drawn about 25%
+  bigger and painted at twice the resolution then smoothed down, so edges
+  are soft instead of stair-stepped. They have soft shading, fur tufts,
+  feather rows, proper paws and toes, two-tone ears, whiskers and brighter
+  eyes. Hit boxes, perches and petting areas grow to match.
+- The bulldozer is now a red snowplow with an enclosed cab (no driver),
+  a roof beacon, chrome trim and a striped blade. In the snow season it also
+  wears roof snow, twinkling fairy lights and a holly wreath.
+
 - A seventh season, a sunlit **coral reef** (`mode = "reef"`), and its HyDE
   theme **Coral Kingdom** (bright aqua on Frosted Glass). Bubbles rise from a
   reef along the bottom, gather under windows and slip round the sides; pop

@@ -2,10 +2,13 @@
 //! jar, shooting stars, and the night folk (owl, fox cub, bats, raccoon, luna
 //! moths and crickets). Everything faces right; `facing < 0` mirrors it.
 
-use super::painter::INK;
-use super::painter::{Painter, Pt, Rgba, bbox, darker, linear, lumpy};
+use super::CRITTER_SCALE;
+use super::painter::INK_SOFT;
+use super::painter::{Painter, Pt, Rgba, bbox, darker, lighter, linear, lumpy};
 use std::f32::consts::{PI, TAU};
 
+/// Night critters are drawn this much bigger than their designs.
+pub const S_NIGHT: f32 = CRITTER_SCALE;
 pub const OWL_W: f32 = 38.0;
 pub const OWL_H: f32 = 44.0;
 pub const FOX_W: f32 = 54.0;
@@ -41,6 +44,18 @@ fn shape(p: &mut Painter, pts: &[Pt], base: Rgba, shadow: Rgba, line: Option<f32
     );
 }
 
+/// Like `shape`, with the soft critter shading.
+fn soft_shape(p: &mut Painter, pts: &[Pt], base: Rgba, shadow: Rgba, line: Option<f32>) {
+    let bb = bbox(pts);
+    p.soft_shaded(
+        &|p: &mut Painter| p.blob(pts),
+        base,
+        shadow,
+        line.map(|w| (darker(base, 0.55), w * 0.6)),
+        bb,
+    );
+}
+
 fn solid(c: (f32, f32, f32)) -> Rgba {
     (c.0, c.1, c.2, 1.0)
 }
@@ -65,15 +80,33 @@ pub fn glow(c: (f32, f32, f32), size: u32) -> Painter {
 
 /// A tiny firefly body (seen when its light is low).
 pub fn firefly_body() -> Painter {
-    let mut p = Painter::new(10, 8);
+    let mut p = Painter::hires(10, 8);
     for dx in [-1.6f32, 1.6] {
         p.ellipse(5.0 + dx, 2.8, 2.2, 1.4);
-        p.fill((0.85, 0.9, 1.0, 0.55));
+        p.fill((0.85, 0.9, 1.0, 0.5));
+        p.move_to(5.0, 3.0);
+        p.line_to(5.0 + dx * 1.8, 2.4);
+        p.stroke((0.7, 0.75, 0.9, 0.5), 0.25, true);
     }
-    p.ellipse(5.0, 4.5, 2.0, 2.6);
+    p.ellipse(5.0, 3.6, 1.6, 1.5);
+    p.fill((0.95, 0.45, 0.35, 1.0));
+    p.ellipse(5.0, 4.8, 1.9, 2.2);
     p.fill((0.22, 0.18, 0.22, 1.0));
-    p.ellipse(5.0, 6.2, 1.6, 1.2);
-    p.fill((0.95, 1.0, 0.6, 1.0));
+    // the glowing lantern of a tail
+    p.ellipse(5.0, 6.3, 1.7, 1.4);
+    p.fill_shader(linear(
+        0.0,
+        5.0,
+        0.0,
+        7.6,
+        &[(0.0, (0.85, 0.95, 0.4, 1.0)), (1.0, (1.0, 1.0, 0.8, 1.0))],
+    ));
+    for dx in [-0.9f32, 0.9] {
+        p.move_to(5.0 + dx * 0.4, 2.4);
+        p.line_to(5.0 + dx * 1.6, 0.6);
+    }
+    p.stroke((0.22, 0.18, 0.22, 1.0), 0.3, true);
+    p.soft(5.0, 6.3, 2.6, 2.0, (1.0, 1.0, 0.6, 0.5));
     p
 }
 
@@ -366,7 +399,8 @@ const OWL_BELLY: Rgba = (0.98, 0.9, 0.82, 1.0);
 /// pose: "perch", "blink", "hoo", "fly1", "fly2"; look -1/0/1 turns the head.
 pub fn owl(pose: &str, look: i32) -> Painter {
     let (w, h) = (OWL_W, OWL_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+    p.scale(S_NIGHT, S_NIGHT);
     let cx = w / 2.0;
     let base = h - 1.5;
     let fly = pose.starts_with("fly");
@@ -382,7 +416,7 @@ pub fn owl(pose: &str, look: i32) -> Painter {
                 (cx + dir * 13.0, tip_y + 4.0),
                 (cx + dir * 7.0, base - 14.0),
             ];
-            shape(&mut p, &wing, darker(OWL, 0.9), OWL_SHADOW, Some(0.7));
+            soft_shape(&mut p, &wing, darker(OWL, 0.9), OWL_SHADOW, Some(0.7));
         }
     }
     // body
@@ -395,7 +429,7 @@ pub fn owl(pose: &str, look: i32) -> Painter {
         (cx - 6.0, base - 0.5),
         (cx - 12.0, base - 7.0),
     ];
-    shape(&mut p, &body, OWL, OWL_SHADOW, Some(0.8));
+    soft_shape(&mut p, &body, OWL, OWL_SHADOW, Some(0.8));
     let belly: Vec<Pt> = vec![
         (cx - 6.5, base - 17.0),
         (cx, base - 19.5),
@@ -404,22 +438,19 @@ pub fn owl(pose: &str, look: i32) -> Painter {
         (cx, base - 1.8),
         (cx - 7.5, base - 6.0),
     ];
-    shape(&mut p, &belly, OWL_BELLY, (0.8, 0.65, 0.6, 0.6), None);
-    // chevrons on the belly
-    for (dx, dy) in [
-        (-3.0f32, 13.0f32),
-        (3.0, 13.0),
-        (0.0, 9.0),
-        (-3.5, 6.0),
-        (3.5, 6.0),
-    ] {
-        p.spline(&[
-            (cx + dx - 1.4, base - dy - 0.8),
-            (cx + dx, base - dy + 0.4),
-            (cx + dx + 1.4, base - dy - 0.8),
-        ]);
+    soft_shape(&mut p, &belly, OWL_BELLY, (0.8, 0.65, 0.6, 0.6), None);
+    // rows of soft breast feathers
+    p.blob(&belly);
+    p.clip();
+    for row in 0..5 {
+        let y = base - 16.0 + row as f32 * 3.0;
+        let off = (row % 2) as f32 * 1.4;
+        let pts: Vec<Pt> = (0..5)
+            .map(|i| (cx - 5.6 + off + i as f32 * 2.8, y))
+            .collect();
+        p.scallops(&pts, 1.2, (0.72, 0.56, 0.6, 0.75), 0.5);
     }
-    p.stroke((0.65, 0.5, 0.55, 0.8), 0.8, true);
+    p.unclip();
     // folded wings
     if !fly {
         let ruffle = pose == "hoo";
@@ -431,16 +462,33 @@ pub fn owl(pose: &str, look: i32) -> Painter {
                 (cx + dir * (11.0 + out * 0.5), base - 3.0),
                 (cx + dir * 7.5, base - 6.0),
             ];
-            shape(&mut p, &wing, darker(OWL, 0.88), OWL_SHADOW, Some(0.7));
+            soft_shape(&mut p, &wing, darker(OWL, 0.88), OWL_SHADOW, Some(0.7));
+            p.blob(&wing);
+            p.clip();
+            // covert spots and long flight feathers
+            for k in 0..3 {
+                let y = base - 17.0 + k as f32 * 3.4;
+                p.circle(cx + dir * (10.5 + out * 0.6), y, 0.7);
+                p.fill((0.95, 0.88, 0.85, 0.7));
+            }
+            for k in 0..3 {
+                let x = cx + dir * (8.5 + k as f32 * 1.4 + out * 0.5);
+                p.move_to(x, base - 11.0 + k as f32);
+                p.line_to(x + dir * 0.6, base - 3.5);
+            }
+            p.stroke((0.3, 0.2, 0.32, 0.45), 0.4, true);
+            p.unclip();
         }
     }
-    // feet
+    // feet with little dark talons
     for dx in [-3.5f32, 3.5] {
         for k in [-1.0f32, 0.0, 1.0] {
-            p.circle(cx + dx + k * 1.2, base - 0.3, 0.9);
+            p.ellipse(cx + dx + k * 1.25, base - 0.5, 0.85, 1.1);
+            p.fill((0.95, 0.68, 0.35, 1.0));
+            p.circle(cx + dx + k * 1.25, base + 0.4, 0.4);
+            p.fill((0.25, 0.18, 0.2, 1.0));
         }
     }
-    p.fill((0.95, 0.68, 0.35, 1.0));
     // head (turned toward `look`)
     let lk = look as f32;
     let (hx, hy) = (cx + lk * 1.2, base - 28.0);
@@ -450,15 +498,34 @@ pub fn owl(pose: &str, look: i32) -> Painter {
             (hx + dir * 10.5, hy - 13.0),
             (hx + dir * 10.0, hy - 5.0),
         ];
-        shape(&mut p, &tuft, OWL, OWL_SHADOW, Some(0.6));
+        soft_shape(&mut p, &tuft, OWL, OWL_SHADOW, Some(0.6));
+        let a = if dir > 0.0 { -1.2 } else { -1.94 };
+        p.tuft(hx + dir * 9.6, hy - 9.0, a, 4.6, 2.2, 0.15 * dir, OWL);
+        p.tuft(
+            hx + dir * 8.2,
+            hy - 8.0,
+            a - 0.2 * dir,
+            3.6,
+            1.8,
+            0.1 * dir,
+            darker(OWL, 0.92),
+        );
     }
     let head = lumpy(hx, hy, 12.0, 9.5, 16, 0.025, 9);
-    shape(&mut p, &head, OWL, OWL_SHADOW, Some(0.8));
+    soft_shape(&mut p, &head, OWL, OWL_SHADOW, Some(0.8));
     // face disc
     let fx = hx + lk * 2.2;
     for dir in [-1.0f32, 1.0] {
         p.ellipse(fx + dir * 4.8, hy + 0.2, 5.2, 5.0);
         p.fill((0.97, 0.9, 0.86, 1.0));
+        // fine feathers radiating round the eye
+        for k in 0..9 {
+            let a = k as f32 / 9.0 * TAU;
+            let (ux, uy) = (a.cos(), a.sin());
+            p.move_to(fx + dir * 4.8 + ux * 4.0, hy + 0.2 + uy * 3.9);
+            p.line_to(fx + dir * 4.8 + ux * 5.0, hy + 0.2 + uy * 4.9);
+        }
+        p.stroke((0.75, 0.62, 0.66, 0.55), 0.35, true);
     }
     for dir in [-1.0f32, 1.0] {
         let ex = fx + dir * 4.6;
@@ -466,8 +533,14 @@ pub fn owl(pose: &str, look: i32) -> Painter {
             p.eye_closed(ex, hy + 0.5, 2.6, (0.3, 0.2, 0.25, 1.0));
         } else {
             p.circle(ex, hy, 3.9);
-            p.fill((0.98, 0.78, 0.3, 1.0));
-            p.eye(ex + lk * 0.6, hy, 2.7);
+            p.fill_shader(linear(
+                0.0,
+                hy - 3.9,
+                0.0,
+                hy + 3.9,
+                &[(0.0, (1.0, 0.86, 0.4, 1.0)), (1.0, (0.95, 0.62, 0.2, 1.0))],
+            ));
+            p.eye_c(ex + lk * 0.6, hy, 2.7, (0.5, 0.3, 0.2, 1.0));
         }
     }
     p.blush(fx - 8.5, hy + 4.0, 1.8);
@@ -479,7 +552,7 @@ pub fn owl(pose: &str, look: i32) -> Painter {
     }
     p.blob(&[(fx - 1.6, hy + 2.2), (fx + 1.6, hy + 2.2), (fx, hy + 5.2)]);
     p.fill((0.96, 0.66, 0.3, 1.0));
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -519,7 +592,37 @@ fn fox_tail(p: &mut Painter, pts: [Pt; 3], fat: f32) {
         ),
         (b.0 - nx * fat * 0.5, b.1 - ny * fat * 0.5),
     ];
-    shape(p, &brush, FOX, FOX_SHADOW, Some(0.7));
+    // fluff along both edges of the brush
+    for (side, k) in [(1.0f32, 0.55f32), (-1.0, 0.55)] {
+        for t in [0.35f32, 0.6, 0.85] {
+            let (x, y) = (b.0 + (c.0 - b.0) * t, b.1 + (c.1 - b.1) * t);
+            let ang = (ny * side).atan2(nx * side) + 0.4 * side;
+            p.tuft(
+                x + nx * side * fat * k * 0.85,
+                y + ny * side * fat * k * 0.85,
+                ang,
+                fat * 0.3,
+                fat * 0.3,
+                0.3 * side,
+                FOX,
+            );
+        }
+    }
+    soft_shape(p, &brush, FOX, FOX_SHADOW, Some(0.7));
+    p.blob(&brush);
+    p.clip();
+    p.fur_patch(
+        (b.0 + c.0) * 0.5,
+        (b.1 + c.1) * 0.5,
+        fat * 0.6,
+        fat * 0.6,
+        (c.1 - b.1).atan2(c.0 - b.0),
+        14,
+        fat * 0.3,
+        (0.7, 0.3, 0.1, 0.4),
+        9,
+    );
+    p.unclip();
     p.blob(&[
         (
             c.0 + nx * fat * 0.42 - ux * fat * 0.05,
@@ -546,21 +649,26 @@ fn fox_tail(p: &mut Painter, pts: [Pt; 3], fat: f32) {
 /// A big round chibi fox face; (hx, hy) is the middle of the head.
 fn fox_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
     for (dx, lean) in [(-6.5f32, -1.5f32), (5.5, 1.5)] {
-        let ear: Vec<Pt> = vec![
+        p.ear(
             (hx + dx - 4.5, hy - 5.0),
-            (hx + dx + lean, hy - 15.5),
+            (hx + dx + lean, hy - 15.8),
             (hx + dx + 4.5, hy - 5.5),
-        ];
-        shape(p, &ear, FOX, FOX_SHADOW, Some(0.7));
-        p.blob(&[
-            (hx + dx - 2.2, hy - 6.5),
-            (hx + dx + lean * 0.8, hy - 12.5),
-            (hx + dx + 2.2, hy - 6.7),
-        ]);
-        p.fill((0.45, 0.24, 0.28, 0.95));
+            FOX,
+            (0.5, 0.28, 0.3, 1.0),
+        );
+        // dark ear tips
+        p.tuft(
+            hx + dx + lean * 0.9,
+            hy - 13.2,
+            -1.57 + lean * 0.08,
+            2.6,
+            2.6,
+            0.0,
+            FOX_SOCK,
+        );
     }
     let head = lumpy(hx, hy, 11.0, 9.5, 16, 0.02, 21);
-    shape(p, &head, FOX, FOX_SHADOW, Some(0.8));
+    soft_shape(p, &head, FOX, FOX_SHADOW, Some(0.8));
     // white cheek fluff along the bottom of the face, with two little points
     let cheeks: Vec<Pt> = vec![
         (hx - 10.5, hy + 1.5),
@@ -572,10 +680,29 @@ fn fox_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
         (hx + 10.5, hy + 1.5),
         (hx, hy + 3.0),
     ];
-    shape(p, &cheeks, FOX_WHITE, (0.85, 0.72, 0.62, 0.5), None);
-    // tiny nose and a ":3" mouth
-    p.ellipse(hx + 1.0, hy + 3.4, 1.5, 1.1);
-    p.fill((0.15, 0.08, 0.1, 1.0));
+    for sgn in [-1.0f32, 1.0] {
+        p.tuft(
+            hx + sgn * 12.0,
+            hy + 4.6,
+            if sgn > 0.0 { 0.5 } else { PI - 0.5 },
+            2.6,
+            2.4,
+            0.3 * sgn,
+            FOX_WHITE,
+        );
+    }
+    soft_shape(p, &cheeks, FOX_WHITE, (0.85, 0.72, 0.62, 0.5), None);
+    // tiny nose, whiskers and a ":3" mouth
+    p.nose(hx + 1.0, hy + 3.3, 1.4, (0.15, 0.08, 0.1, 1.0));
+    for sgn in [-1.0f32, 1.0] {
+        p.whiskers(
+            hx + 1.0 + sgn * 3.0,
+            hy + 4.2,
+            5.0,
+            sgn,
+            (0.55, 0.35, 0.3, 0.45),
+        );
+    }
     match eyes {
         "yip" => p.open_mouth(hx + 1.0, hy + 5.0, 2.0),
         _ => p.cat_mouth(hx + 1.0, hy + 4.3, 1.4, (0.3, 0.16, 0.14, 1.0)),
@@ -591,7 +718,7 @@ fn fox_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
                 ]);
                 p.stroke((0.25, 0.15, 0.12, 1.0), 0.9, true);
             }
-            _ => p.eye(hx + dx, hy - 1.2, 2.2),
+            _ => p.eye_c(hx + dx, hy - 1.2, 2.2, (0.65, 0.38, 0.15, 1.0)),
         }
     }
     p.blush(hx - 8.0, hy + 3.2, 2.0);
@@ -601,14 +728,15 @@ fn fox_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
 /// pose: "walk1", "walk2", "sit", "wag1", "wag2", "pounce", "nap", "yip".
 pub fn fox(pose: &str, facing: f32) -> Painter {
     let (w, h) = (FOX_W, FOX_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+    p.scale(S_NIGHT, S_NIGHT);
     if facing < 0.0 {
         p.flip_x(w);
     }
     let base = h - 1.5;
     if pose == "nap" {
         let body = lumpy(24.0, base - 7.5, 15.0, 8.0, 16, 0.03, 31);
-        shape(&mut p, &body, FOX, FOX_SHADOW, Some(0.8));
+        soft_shape(&mut p, &body, FOX, FOX_SHADOW, Some(0.8));
         fox_head(&mut p, 37.0, base - 10.0, "sleep");
         // tail curled round in front, over the chin
         fox_tail(
@@ -616,7 +744,7 @@ pub fn fox(pose: &str, facing: f32) -> Painter {
             [(10.0, base - 3.0), (26.0, base - 0.5), (42.0, base - 3.0)],
             9.0,
         );
-        p.ink(INK);
+        p.ink(INK_SOFT);
         return p;
     }
     let sit = matches!(pose, "sit" | "wag1" | "wag2" | "yip");
@@ -649,7 +777,16 @@ pub fn fox(pose: &str, facing: f32) -> Painter {
         ]
     };
     for (x, y) in &legs {
-        p.stub(*x, y - 8.0, *y, 4.6, darker(FOX, 0.94), Some(FOX_SOCK));
+        p.leg(
+            (*x, y - 8.0),
+            (*x, y - 1.0),
+            4.4,
+            darker(FOX, 0.94),
+            FOX_SOCK,
+            (0.55, 0.45, 0.48, 0.8),
+            1.0,
+        );
+        p.taper(&[(*x, y - 4.2), (*x, y - 1.6)], 4.2, 4.0, FOX_SOCK);
     }
     // a round little bean of a body
     let (bx, by, brx, bry) = if sit {
@@ -660,9 +797,34 @@ pub fn fox(pose: &str, facing: f32) -> Painter {
         (24.0, base - 10.0, 12.0, 6.5)
     };
     let body = lumpy(bx, by, brx, bry, 14, 0.015, 33);
-    shape(&mut p, &body, FOX, FOX_SHADOW, Some(0.8));
+    soft_shape(&mut p, &body, FOX, FOX_SHADOW, Some(0.8));
+    p.blob(&body);
+    p.clip();
+    p.fur_patch(
+        bx - 2.0,
+        by - 1.0,
+        brx * 0.7,
+        bry * 0.6,
+        0.25,
+        12,
+        2.4,
+        (0.7, 0.3, 0.1, 0.35),
+        3,
+    );
+    p.unclip();
     p.ellipse(bx + brx * 0.45, by + bry * 0.15, brx * 0.42, bry * 0.62);
     p.fill(FOX_WHITE);
+    p.tuft_row(
+        &[
+            (bx + brx * 0.25, by - bry * 0.3),
+            (bx + brx * 0.45, by - bry * 0.42),
+            (bx + brx * 0.65, by - bry * 0.3),
+        ],
+        -1.5,
+        2.8,
+        2.4,
+        FOX_WHITE,
+    );
     let (hx, hy) = if sit {
         (28.0, base - 24.0)
     } else if pounce {
@@ -676,7 +838,7 @@ pub fn fox(pose: &str, facing: f32) -> Painter {
         _ => "open",
     };
     fox_head(&mut p, hx, hy, eyes);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -688,28 +850,40 @@ const BAT_WING: Rgba = (0.34, 0.28, 0.44, 1.0);
 
 fn bat_face(p: &mut Painter, cx: f32, cy: f32, wrapped: bool) {
     for dir in [-1.0f32, 1.0] {
-        let ear: Vec<Pt> = vec![
+        p.ear(
             (cx + dir * 2.0, cy - 3.5),
-            (cx + dir * 5.5, cy - 10.0),
+            (cx + dir * 5.5, cy - 10.3),
             (cx + dir * 6.5, cy - 2.5),
-        ];
-        shape(p, &ear, BAT, BAT_SHADOW, Some(0.6));
-        p.blob(&[
-            (cx + dir * 3.2, cy - 4.0),
-            (cx + dir * 5.4, cy - 8.0),
-            (cx + dir * 5.6, cy - 3.6),
-        ]);
-        p.fill((1.0, 0.68, 0.78, 0.9));
+            BAT,
+            (1.0, 0.66, 0.78, 1.0),
+        );
+    }
+    // fuzzy head
+    for k in 0..7 {
+        let a = PI * (0.75 + k as f32 * 0.25);
+        p.tuft(
+            cx + a.cos() * 6.0,
+            cy + a.sin() * 5.1,
+            a,
+            1.2,
+            2.0,
+            0.3,
+            BAT,
+        );
     }
     let head = lumpy(cx, cy, 6.5, 5.6, 12, 0.03, 41);
-    shape(p, &head, BAT, BAT_SHADOW, Some(0.7));
+    soft_shape(p, &head, BAT, BAT_SHADOW, Some(0.7));
+    // pale muzzle and a little nose
+    p.ellipse(cx, cy + 2.0, 3.0, 1.9);
+    p.fill(lighter(BAT, 0.3));
+    p.nose(cx, cy + 1.2, 0.7, (0.95, 0.6, 0.72, 1.0));
     if wrapped {
         for dx in [-2.3f32, 2.3] {
             p.eye_closed(cx + dx, cy, 1.2, (0.15, 0.1, 0.15, 1.0));
         }
     } else {
         for dx in [-2.3f32, 2.3] {
-            p.eye(cx + dx, cy - 0.3, 1.4);
+            p.eye_c(cx + dx, cy - 0.3, 1.4, (0.6, 0.35, 0.6, 1.0));
         }
     }
     p.blush(cx - 4.2, cy + 2.2, 1.3);
@@ -736,9 +910,37 @@ fn bat_wing(p: &mut Painter, cx: f32, cy: f32, dir: f32, up: bool) {
         (cx + dir * 10.0, cy + 4.5),
         (cx + dir * 4.0, cy + 3.0),
     ];
-    shape(p, &wing, BAT_WING, BAT_SHADOW, Some(0.6));
-    p.spline(&[(cx + dir * 5.0, cy), (cx + dir * 13.5, tip + 2.0)]);
-    p.stroke((0.25, 0.18, 0.32, 0.6), 0.6, true);
+    soft_shape(p, &wing, BAT_WING, BAT_SHADOW, Some(0.6));
+    // finger bones fanning from the wrist, with see-through membrane between
+    let wrist = (cx + dir * 11.5, (cy + tip) / 2.0 - 2.0);
+    p.blob(&wing);
+    p.clip();
+    for (x, y) in [(cx + dir * 13.5, tip + 2.5), (cx + dir * 10.0, cy + 4.5)] {
+        p.soft(
+            (wrist.0 + x) * 0.5,
+            (wrist.1 + y) * 0.5 + 1.0,
+            2.6,
+            2.0,
+            (0.75, 0.6, 0.85, 0.35),
+        );
+    }
+    p.unclip();
+    p.spline(&[(cx + dir * 4.5, cy - 1.0), wrist]);
+    p.stroke((0.22, 0.16, 0.3, 0.75), 0.7, true);
+    for end in [
+        (cx + dir * 20.0, tip),
+        (cx + dir * 13.5, tip + 2.5),
+        (cx + dir * 10.0, cy + 4.5),
+    ] {
+        p.spline(&[
+            wrist,
+            ((wrist.0 + end.0) * 0.5, (wrist.1 + end.1) * 0.5 - 0.3),
+            end,
+        ]);
+    }
+    p.stroke((0.22, 0.16, 0.3, 0.6), 0.45, true);
+    p.circle(wrist.0, wrist.1, 0.6);
+    p.fill((0.22, 0.16, 0.3, 0.9));
 }
 
 /// pose: "fly1", "fly2" (spread), "hang" (upside down), "wrap" (cocooned, upside down).
@@ -746,7 +948,8 @@ pub fn bat(pose: &str) -> Painter {
     match pose {
         "hang" | "wrap" => {
             let (w, h) = (BAT_HANG_W, BAT_HANG_H);
-            let mut p = Painter::new(w as u32, h as u32);
+            let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+            p.scale(S_NIGHT, S_NIGHT);
             let cx = w / 2.0;
             // drawn upright, then flipped vertically: feet at the top
             p.save();
@@ -761,7 +964,7 @@ pub fn bat(pose: &str) -> Painter {
                     (cx, 28.5),
                     (cx - 6.5, 22.0),
                 ];
-                shape(&mut p, &cocoon, BAT_WING, BAT_SHADOW, Some(0.7));
+                soft_shape(&mut p, &cocoon, BAT_WING, BAT_SHADOW, Some(0.7));
                 p.spline(&[(cx - 5.0, 15.0), (cx, 19.0), (cx + 5.0, 15.0)]);
                 p.stroke((0.25, 0.18, 0.32, 0.6), 0.7, true);
             } else {
@@ -772,10 +975,10 @@ pub fn bat(pose: &str) -> Painter {
                         (cx + dir * 7.5, 25.0),
                         (cx + dir * 3.0, 27.0),
                     ];
-                    shape(&mut p, &wing, BAT_WING, BAT_SHADOW, Some(0.6));
+                    soft_shape(&mut p, &wing, BAT_WING, BAT_SHADOW, Some(0.6));
                 }
                 let body = lumpy(cx, 19.0, 5.0, 7.0, 12, 0.03, 43);
-                shape(&mut p, &body, BAT, BAT_SHADOW, Some(0.7));
+                soft_shape(&mut p, &body, BAT, BAT_SHADOW, Some(0.7));
             }
             p.restore();
             // face drawn the right way up would look odd; keep it upside down like a real bat
@@ -793,20 +996,47 @@ pub fn bat(pose: &str) -> Painter {
                     (0.3, 0.24, 0.35, 1.0),
                 );
             }
-            p.ink(INK);
+            p.ink(INK_SOFT);
             p
         }
         _ => {
             let (w, h) = (BAT_FLY_W, BAT_FLY_H);
-            let mut p = Painter::new(w as u32, h as u32);
+            let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+            p.scale(S_NIGHT, S_NIGHT);
             let (cx, cy) = (w / 2.0, 14.0);
             let up = pose == "fly1";
             bat_wing(&mut p, cx, cy, -1.0, up);
             bat_wing(&mut p, cx, cy, 1.0, up);
             let body = lumpy(cx, cy + 3.0, 4.5, 5.5, 12, 0.03, 47);
-            shape(&mut p, &body, BAT, BAT_SHADOW, Some(0.7));
+            for k in 0..6 {
+                let a = PI * (0.1 + k as f32 * 0.16);
+                p.tuft(
+                    cx + a.cos() * 4.2,
+                    cy + 3.0 + a.sin() * 5.2,
+                    a,
+                    1.2,
+                    1.8,
+                    0.3,
+                    BAT,
+                );
+            }
+            soft_shape(&mut p, &body, BAT, BAT_SHADOW, Some(0.7));
+            p.blob(&body);
+            p.clip();
+            p.fur_patch(
+                cx,
+                cy + 4.0,
+                3.0,
+                3.6,
+                1.57,
+                10,
+                1.4,
+                (0.65, 0.58, 0.75, 0.5),
+                7,
+            );
+            p.unclip();
             bat_face(&mut p, cx, cy - 1.0, false);
-            p.ink(INK);
+            p.ink(INK_SOFT);
             p
         }
     }
@@ -822,12 +1052,47 @@ const COON_LIGHT: Rgba = (0.96, 0.95, 0.98, 1.0);
 fn coon_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
     for dx in [-7.0f32, 6.0] {
         let ear = lumpy(hx + dx, hy - 8.0, 4.0, 4.2, 8, 0.05, 51);
-        shape(p, &ear, COON, COON_SHADOW, Some(0.6));
+        soft_shape(p, &ear, COON, COON_SHADOW, Some(0.6));
         p.circle(hx + dx, hy - 7.6, 2.0);
-        p.fill((0.92, 0.75, 0.82, 1.0));
+        p.fill_shader(linear(
+            0.0,
+            hy - 9.6,
+            0.0,
+            hy - 5.6,
+            &[
+                (0.0, (0.82, 0.62, 0.72, 1.0)),
+                (1.0, (0.98, 0.85, 0.9, 1.0)),
+            ],
+        ));
+        p.blob(&ear);
+        p.clip();
+        p.blob(&ear);
+        p.stroke(COON_LIGHT, 1.4, true);
+        p.unclip();
+    }
+    // cheek ruffs
+    for sgn in [-1.0f32, 1.0] {
+        p.tuft(
+            hx + sgn * 11.0,
+            hy + 3.0,
+            if sgn > 0.0 { 0.35 } else { PI - 0.35 },
+            3.0,
+            3.0,
+            0.3 * sgn,
+            COON_LIGHT,
+        );
+        p.tuft(
+            hx + sgn * 10.0,
+            hy + 5.6,
+            if sgn > 0.0 { 0.8 } else { PI - 0.8 },
+            2.6,
+            2.6,
+            0.3 * sgn,
+            COON,
+        );
     }
     let head = lumpy(hx, hy, 11.5, 9.5, 16, 0.02, 53);
-    shape(p, &head, COON, COON_SHADOW, Some(0.8));
+    soft_shape(p, &head, COON, COON_SHADOW, Some(0.8));
     // white brows & cheeks
     let cheeks: Vec<Pt> = vec![
         (hx - 10.5, hy + 0.5),
@@ -839,7 +1104,7 @@ fn coon_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
         (hx, hy + 9.0),
         (hx - 10.0, hy + 6.0),
     ];
-    shape(p, &cheeks, COON_LIGHT, (0.75, 0.75, 0.82, 0.5), None);
+    soft_shape(p, &cheeks, COON_LIGHT, (0.75, 0.75, 0.82, 0.5), None);
     // the bandit mask
     let mask: Vec<Pt> = vec![
         (hx - 10.5, hy - 0.5),
@@ -855,6 +1120,11 @@ fn coon_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
     ];
     p.blob(&mask);
     p.fill(COON_DARK);
+    // soften the mask's edge with a fuzzy fringe
+    p.blob(&mask);
+    p.stroke((COON_DARK.0, COON_DARK.1, COON_DARK.2, 0.35), 1.2, true);
+    // white brow stripe between the eyes
+    p.taper(&[(hx, hy - 6.0), (hx, hy - 1.8)], 1.6, 0.8, COON_LIGHT);
     for dx in [-4.6f32, 4.6] {
         match eyes {
             "wide" => {
@@ -864,11 +1134,13 @@ fn coon_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
                 p.fill((0.05, 0.05, 0.08, 1.0));
             }
             "closed" => p.eye_closed(hx + dx, hy + 0.3, 2.0, (0.95, 0.95, 1.0, 1.0)),
-            _ => p.eye(hx + dx, hy, 2.1),
+            _ => p.eye_c(hx + dx, hy, 2.1, (0.55, 0.42, 0.3, 1.0)),
         }
     }
-    p.ellipse(hx, hy + 4.4, 1.6, 1.2);
-    p.fill((0.1, 0.08, 0.12, 1.0));
+    p.nose(hx, hy + 4.3, 1.5, (0.1, 0.08, 0.12, 1.0));
+    for sgn in [-1.0f32, 1.0] {
+        p.whiskers(hx + sgn * 3.0, hy + 5.0, 5.0, sgn, (0.4, 0.38, 0.48, 0.5));
+    }
     match eyes {
         "wide" => {
             p.ellipse(hx, hy + 7.0, 1.2, 1.4);
@@ -881,6 +1153,17 @@ fn coon_head(p: &mut Painter, hx: f32, hy: f32, eyes: &str) {
     p.blush(hx + 8.0, hy + 4.6, 1.9);
 }
 
+/// A little dark raccoon hand with finger creases.
+fn coon_hand(p: &mut Painter, x: f32, y: f32, r: f32) {
+    p.circle(x, y, r);
+    p.fill(COON_DARK);
+    for k in [-0.4f32, 0.0, 0.4] {
+        p.move_to(x + k * r * 1.2, y - r * 0.9);
+        p.line_to(x + k * r, y - r * 0.2);
+    }
+    p.stroke((0.45, 0.43, 0.52, 0.8), (r * 0.15).max(0.3), true);
+}
+
 /// Where the raccoon's paw holds the lantern, relative to the sprite's
 /// bottom centre (facing right).
 pub const COON_GRIP: (f32, f32) = (21.0, -15.0);
@@ -888,7 +1171,8 @@ pub const COON_GRIP: (f32, f32) = (21.0, -15.0);
 /// pose: "walk1", "walk2", "peek", "freeze", "wave", "run1", "run2".
 pub fn raccoon(pose: &str, facing: f32) -> Painter {
     let (w, h) = (COON_W, COON_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+    p.scale(S_NIGHT, S_NIGHT);
     if facing < 0.0 {
         p.flip_x(w);
     }
@@ -900,6 +1184,15 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
     } else {
         [(15.0, base - 10.0), (8.0, base - 13.0), (5.0, base - 21.0)]
     };
+    // fluffy edges along the tail
+    for t in [0.2f32, 0.45, 0.7] {
+        let (x, y) = (
+            tail[0].0 + (tail[2].0 - tail[0].0) * t,
+            tail[0].1 + (tail[2].1 - tail[0].1) * t,
+        );
+        p.tuft(x - 3.6, y, PI + 0.3, 2.0, 2.6, 0.3, COON);
+        p.tuft(x + 3.0, y + 1.0, 0.5, 1.8, 2.4, 0.3, COON);
+    }
     p.taper(&tail, 8.0, 7.5, COON);
     for k in 0..3 {
         let t = 0.3 + k as f32 * 0.27;
@@ -912,6 +1205,7 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
     }
     p.circle(tail[2].0, tail[2].1, 3.6);
     p.fill(COON_DARK);
+    p.tuft(tail[2].0, tail[2].1 - 2.5, -1.7, 2.6, 3.0, 0.2, COON_DARK);
     // stubby legs
     let step = match pose {
         "walk2" | "run2" => 1.8,
@@ -923,14 +1217,16 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
         vec![16.0 + step, 21.0 - step, 28.0 - step, 33.0 + step]
     };
     for x in legs {
-        p.stub(
-            x,
-            base - 8.0,
-            base,
-            4.8,
+        p.leg(
+            (x, base - 8.0),
+            (x, base - 1.0),
+            4.6,
             darker(COON, 0.86),
-            Some(COON_DARK),
+            COON_DARK,
+            (0.5, 0.48, 0.58, 0.9),
+            1.0,
         );
+        p.taper(&[(x, base - 3.8), (x, base - 1.6)], 4.4, 4.2, COON_DARK);
     }
     let (bx, by, brx, bry) = if upright {
         (26.0, base - 8.5, 9.0, 8.5)
@@ -938,7 +1234,21 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
         (24.5, base - 10.0, 12.5, 7.0)
     };
     let body = lumpy(bx, by, brx, bry, 14, 0.015, 55);
-    shape(&mut p, &body, COON, COON_SHADOW, Some(0.8));
+    soft_shape(&mut p, &body, COON, COON_SHADOW, Some(0.8));
+    p.blob(&body);
+    p.clip();
+    p.fur_patch(
+        bx - 2.0,
+        by - 1.5,
+        brx * 0.7,
+        bry * 0.55,
+        0.3,
+        14,
+        2.4,
+        (0.42, 0.42, 0.52, 0.4),
+        11,
+    );
+    p.unclip();
     p.ellipse(bx + brx * 0.35, by + bry * 0.2, brx * 0.45, bry * 0.6);
     p.fill(darker(COON_LIGHT, 0.95));
     let (hx, hy) = if upright {
@@ -951,16 +1261,14 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
     match pose {
         "freeze" => {
             // one paw up in surprise, the other still holding the lantern out
-            p.circle(25.0, base - 14.0, 2.6);
-            p.fill(COON_DARK);
+            coon_hand(&mut p, 25.0, base - 14.0, 2.6);
             p.taper(
                 &[(32.0, base - 9.0), (gx - 3.0, gy + 2.0), (gx, gy)],
                 4.0,
                 3.4,
                 COON,
             );
-            p.circle(gx, gy, 2.5);
-            p.fill(COON_DARK);
+            coon_hand(&mut p, gx, gy, 2.5);
         }
         "wave" => {
             p.taper(
@@ -973,8 +1281,7 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
                 3.6,
                 COON,
             );
-            p.circle(42.0, base - 28.0, 2.8);
-            p.fill(COON_DARK);
+            coon_hand(&mut p, 42.0, base - 28.0, 2.8);
         }
         "walk1" | "walk2" => {
             // reaching forward with the lantern
@@ -984,8 +1291,7 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
                 3.4,
                 COON,
             );
-            p.circle(gx, gy, 2.5);
-            p.fill(COON_DARK);
+            coon_hand(&mut p, gx, gy, 2.5);
         }
         _ => {}
     }
@@ -995,13 +1301,14 @@ pub fn raccoon(pose: &str, facing: f32) -> Painter {
         _ => "open",
     };
     coon_head(&mut p, hx, hy, eyes);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
 /// The raccoon's little lantern (drawn separately so it can sway).
 pub fn coon_lantern() -> Painter {
-    let mut p = Painter::new(22, 24);
+    let mut p = Painter::hires((22.0 * S_NIGHT) as u32, (24.0 * S_NIGHT) as u32);
+    p.scale(S_NIGHT, S_NIGHT);
     p.soft(11.0, 15.0, 10.0, 9.0, (1.0, 0.8, 0.4, 0.5));
     p.spline(&[(8.0, 7.0), (11.0, 2.0), (14.0, 7.0)]);
     p.stroke((0.3, 0.26, 0.3, 1.0), 1.0, true);
@@ -1028,7 +1335,8 @@ pub fn coon_lantern() -> Painter {
 /// A luna moth. wing 0 open .. 2 folded; drawn facing right.
 pub fn moth(wing: usize, facing: f32) -> Painter {
     let (w, h) = (30.0, 30.0);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+    p.scale(S_NIGHT, S_NIGHT);
     if facing < 0.0 {
         p.flip_x(w);
     }
@@ -1046,7 +1354,7 @@ pub fn moth(wing: usize, facing: f32) -> Painter {
             (cx + dir * 3.5 * open, cy + 13.0),
             (cx + dir * 1.5, cy + 6.0),
         ];
-        shape(&mut p, &hind, mint, shadow, Some(0.6));
+        soft_shape(&mut p, &hind, mint, shadow, Some(0.6));
         // fore wing
         let fore: Vec<Pt> = vec![
             (cx + dir * 1.5, cy - 1.0),
@@ -1055,7 +1363,34 @@ pub fn moth(wing: usize, facing: f32) -> Painter {
             (cx + dir * 11.0 * open, cy + 2.5),
             (cx + dir * 2.0, cy + 3.0),
         ];
-        shape(&mut p, &fore, mint, shadow, Some(0.6));
+        soft_shape(&mut p, &fore, mint, shadow, Some(0.6));
+        // veins and a pale leading edge
+        p.blob(&fore);
+        p.clip();
+        p.spline(&[
+            (cx + dir * 1.5, cy - 1.5),
+            (cx + dir * 6.0 * open, cy - 5.5),
+            (cx + dir * 12.5 * open, cy - 6.0),
+        ]);
+        p.stroke((0.98, 0.9, 0.7, 0.8), 0.9, true);
+        for (x, y) in [(10.5f32, 1.5f32), (12.0, -3.0)] {
+            p.spline(&[
+                (cx + dir * 2.0, cy + 1.0),
+                (cx + dir * x * open * 0.6, cy + y * 0.6),
+                (cx + dir * x * open, cy + y),
+            ]);
+        }
+        p.stroke((0.4, 0.68, 0.6, 0.45), 0.35, true);
+        p.unclip();
+        p.blob(&hind);
+        p.clip();
+        p.spline(&[
+            (cx + dir * 2.0, cy + 4.0),
+            (cx + dir * 6.0 * open, cy + 9.0),
+            (cx + dir * 6.0 * open, cy + 15.5),
+        ]);
+        p.stroke((0.4, 0.68, 0.6, 0.45), 0.35, true);
+        p.unclip();
         if open > 0.5 {
             p.circle(cx + dir * 7.5 * open, cy - 2.0, 1.6);
             p.fill((0.98, 0.84, 0.5, 1.0));
@@ -1072,15 +1407,50 @@ pub fn moth(wing: usize, facing: f32) -> Painter {
         (0.72, 0.72, 0.78, 0.7),
         None,
     );
+    // feathery antennae: a stem with fine combs
     for dir in [-1.0f32, 1.0] {
-        p.spline(&[
+        let stem = [
             (cx + dir * 1.2, cy - 4.0),
             (cx + dir * 3.0, cy - 7.5),
             (cx + dir * 5.5, cy - 8.5),
-        ]);
-        p.stroke((0.85, 0.72, 0.5, 1.0), 1.0, true);
-        p.circle(cx + dir * 5.5, cy - 8.5, 1.1);
-        p.fill((0.95, 0.82, 0.55, 1.0));
+        ];
+        p.spline(&stem);
+        p.stroke((0.85, 0.72, 0.5, 1.0), 0.6, true);
+        for k in 0..5 {
+            let t = 0.2 + k as f32 * 0.17;
+            let (x, y) = if t < 0.5 {
+                let u = t / 0.5;
+                (
+                    stem[0].0 + (stem[1].0 - stem[0].0) * u,
+                    stem[0].1 + (stem[1].1 - stem[0].1) * u,
+                )
+            } else {
+                let u = (t - 0.5) / 0.5;
+                (
+                    stem[1].0 + (stem[2].0 - stem[1].0) * u,
+                    stem[1].1 + (stem[2].1 - stem[1].1) * u,
+                )
+            };
+            let l = 1.0 * (1.0 - (t - 0.55).abs());
+            p.move_to(x, y);
+            p.line_to(x - dir * l * 0.5, y - l);
+            p.move_to(x, y);
+            p.line_to(x + dir * l, y + l * 0.2);
+        }
+        p.stroke((0.95, 0.88, 0.7, 0.7), 0.25, true);
+    }
+    // fuzzy white collar
+    for k in 0..7 {
+        let a = PI * (0.1 + k as f32 * 0.13);
+        p.tuft(
+            cx + a.cos() * 3.4,
+            cy + 2.0 + a.sin() * 1.2,
+            a,
+            1.8,
+            1.8,
+            0.25,
+            (1.0, 1.0, 0.97, 1.0),
+        );
     }
     let face = lumpy(cx, cy - 1.0, 4.4, 3.9, 12, 0.08, 63);
     shape(
@@ -1090,18 +1460,19 @@ pub fn moth(wing: usize, facing: f32) -> Painter {
         (0.72, 0.72, 0.78, 0.7),
         None,
     );
-    p.eye(cx - 1.7, cy - 1.2, 1.0);
-    p.eye(cx + 1.7, cy - 1.2, 1.0);
+    p.eye_c(cx - 1.7, cy - 1.2, 1.0, (0.4, 0.55, 0.5, 1.0));
+    p.eye_c(cx + 1.7, cy - 1.2, 1.0, (0.4, 0.55, 0.5, 1.0));
     p.blush(cx - 3.0, cy + 0.9, 0.9);
     p.blush(cx + 3.0, cy + 0.9, 0.9);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
 /// pose: "sit", "chirp" (wings raised), "hush" (ducked low).
 pub fn cricket(pose: &str, facing: f32) -> Painter {
     let (w, h) = (CRICKET_W, CRICKET_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_NIGHT) as u32, (h * S_NIGHT) as u32);
+    p.scale(S_NIGHT, S_NIGHT);
     if facing < 0.0 {
         p.flip_x(w);
     }
@@ -1109,19 +1480,46 @@ pub fn cricket(pose: &str, facing: f32) -> Painter {
     let low = if pose == "hush" { 2.0 } else { 0.0 };
     let green = (0.5, 0.76, 0.38, 1.0);
     let shadow = (0.2, 0.36, 0.17, 0.8);
-    // big springy hind leg
+    // big springy hind leg: a fat thigh and a thin spiny shin
     p.taper(
         &[
-            (9.0, base - 4.0 + low),
+            (9.5, base - 4.0 + low),
+            (7.0, base - 8.0 + low),
             (5.0, base - 10.5 + low),
-            (2.5, base - 0.5),
         ],
-        3.0,
-        2.0,
+        3.4,
+        2.2,
         darker(green, 0.85),
     );
+    p.taper(
+        &[
+            (5.0, base - 10.5 + low),
+            (3.6, base - 5.5),
+            (2.5, base - 0.5),
+        ],
+        1.2,
+        0.9,
+        darker(green, 0.75),
+    );
+    for k in 0..3 {
+        let y = base - 8.0 + k as f32 * 2.4;
+        p.move_to(4.4 - k as f32 * 0.5, y);
+        p.line_to(3.4 - k as f32 * 0.5, y + 0.6);
+    }
+    p.stroke(darker(green, 0.6), 0.3, true);
     let body = lumpy(10.5, base - 4.5 + low, 6.0, 4.0, 12, 0.03, 71);
-    shape(&mut p, &body, green, shadow, Some(0.6));
+    soft_shape(&mut p, &body, green, shadow, Some(0.6));
+    // segmented belly and a glossy back
+    p.blob(&body);
+    p.clip();
+    for k in 0..4 {
+        let x = 6.5 + k as f32 * 2.2;
+        p.move_to(x, base - 3.5 + low);
+        p.line_to(x + 0.4, base - 0.5 + low);
+    }
+    p.stroke(darker(green, 0.7), 0.35, true);
+    p.unclip();
+    p.soft(9.5, base - 7.0 + low, 3.0, 0.8, (1.0, 1.0, 0.9, 0.6));
     if pose == "chirp" {
         let wing: Vec<Pt> = vec![
             (6.0, base - 7.0),
@@ -1129,7 +1527,7 @@ pub fn cricket(pose: &str, facing: f32) -> Painter {
             (14.0, base - 10.5),
             (12.0, base - 6.0),
         ];
-        shape(&mut p, &wing, (0.78, 0.93, 0.62, 0.95), shadow, Some(0.5));
+        soft_shape(&mut p, &wing, (0.78, 0.93, 0.62, 0.95), shadow, Some(0.5));
     }
     for k in [0.0f32, 1.0] {
         p.spline(&[
@@ -1139,21 +1537,27 @@ pub fn cricket(pose: &str, facing: f32) -> Painter {
         ]);
     }
     p.stroke((0.3, 0.45, 0.24, 1.0), 0.8, true);
+    // jointed little legs
     for x in [9.0f32, 13.0] {
-        p.stub(x, base - 3.0 + low, base, 1.8, darker(green, 0.8), None);
+        p.spline(&[
+            (x, base - 2.5 + low),
+            (x + 1.2, base - 1.6 + low * 0.5),
+            (x + 0.6, base - 0.2),
+        ]);
     }
+    p.stroke(darker(green, 0.72), 0.8, true);
     // big round head
     let head = lumpy(17.0, base - 6.5 + low, 4.8, 4.5, 12, 0.02, 73);
-    shape(&mut p, &head, green, shadow, Some(0.6));
+    soft_shape(&mut p, &head, green, shadow, Some(0.6));
     if pose == "hush" {
         p.eye_closed(18.0, base - 7.0 + low, 1.4, (0.15, 0.22, 0.12, 1.0));
     } else {
-        p.eye(18.2, base - 7.2 + low, 1.5);
+        p.eye_c(18.2, base - 7.2 + low, 1.5, (0.35, 0.5, 0.2, 1.0));
     }
     p.blush(19.5, base - 4.0 + low, 1.1);
     if pose == "chirp" {
         p.open_mouth(20.3, base - 5.2, 0.9);
     }
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }

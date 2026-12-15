@@ -13,14 +13,19 @@ use crate::sprites::{self, Sprites, beach as bs};
 use std::f32::consts::TAU;
 
 const WORD: (f32, f32, f32) = (1.0, 0.98, 0.94);
-const CRAB_EXT: [f32; 4] = [-19.0, -27.0, 38.0, 27.0];
-const HERMIT_EXT: [f32; 4] = [-16.0, -25.0, 32.0, 25.0];
-const GULL_EXT: [f32; 4] = [-bs::GULL_W / 2.0, -bs::GULL_H, bs::GULL_W, bs::GULL_H];
-const HATCH_EXT: [f32; 4] = [-12.0, -15.0, 24.0, 15.0];
-const OTTER_EXT: [f32; 4] = [-28.0, -22.0, 56.0, 26.0];
-const SEAL_EXT: [f32; 4] = [-27.0, -31.0, 54.0, 31.0];
+const fn scaled(e: [f32; 4]) -> [f32; 4] {
+    let k = bs::S_BEACH;
+    [e[0] * k, e[1] * k, e[2] * k, e[3] * k]
+}
+pub(crate) const CRAB_EXT: [f32; 4] = scaled([-19.0, -27.0, 38.0, 27.0]);
+pub(crate) const HERMIT_EXT: [f32; 4] = scaled([-16.0, -25.0, 32.0, 25.0]);
+pub(crate) const GULL_EXT: [f32; 4] =
+    scaled([-bs::GULL_W / 2.0, -bs::GULL_H, bs::GULL_W, bs::GULL_H]);
+pub(crate) const HATCH_EXT: [f32; 4] = scaled([-12.0, -15.0, 24.0, 15.0]);
+pub(crate) const OTTER_EXT: [f32; 4] = scaled([-28.0, -22.0, 56.0, 26.0]);
+pub(crate) const SEAL_EXT: [f32; 4] = scaled([-27.0, -31.0, 54.0, 31.0]);
 /// Where the otter's waterline sits inside its sprite (from the bottom).
-const OTTER_WL: f32 = 9.0;
+const OTTER_WL: f32 = 9.0 * bs::S_BEACH;
 /// The sea surface the otter floats on.
 fn sea_y(w: &World) -> f32 {
     w.h - WATER + 6.0
@@ -320,7 +325,7 @@ impl BeachSim {
                     let fc = h.facing;
                     let reg = sp_.get(&format!("hermit:{pose}:{fc}"), || bs::hermit(pose, fc));
                     // spins round the middle of its shell when rolling
-                    let (ox, oy) = (13.0, 11.0);
+                    let (ox, oy) = (13.0 * bs::S_BEACH, 11.0 * bs::S_BEACH);
                     let px = if fc > 0.0 { ox } else { reg.w - ox };
                     f.front.push(Inst::pivot(
                         &reg,
@@ -372,7 +377,12 @@ impl BeachSim {
                         0.0,
                     ));
                     if now < o.hoo_until {
-                        words.push(("squawk!", b.x + 24.0, b.y - bs::GULL_H - 12.0, 1.0));
+                        words.push((
+                            "squawk!",
+                            b.x + 24.0,
+                            b.y - bs::GULL_H * bs::S_BEACH - 12.0,
+                            1.0,
+                        ));
                     }
                 }
                 Kind::Hatchling(h) => {

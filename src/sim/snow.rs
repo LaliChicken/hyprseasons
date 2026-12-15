@@ -627,7 +627,11 @@ impl SnowSim {
             let reg = sp_.get(&format!("robin:{pose}:{facing}"), || {
                 sp::robin(pose, facing)
             });
-            f.front.push(Inst::natural(&reg, r.x - 13.0, r.y - 21.0));
+            f.front.push(Inst::natural(
+                &reg,
+                r.x - reg.w / 2.0,
+                r.y - reg.h + sp::S_ROBIN,
+            ));
         }
         let note = sp_.get("note", sp::note);
         for &(x, y, born) in &self.notes {
@@ -802,8 +806,11 @@ fn draw_bodies(f: &mut Frame, sp_: &mut Sprites, w: &World, now: f64) {
                     sp::penguin(pose, facing)
                 });
                 if pose == "slide" {
-                    f.front
-                        .push(Inst::natural(&reg, b.x - reg.w / 2.0, b.y - reg.h + 3.0));
+                    f.front.push(Inst::natural(
+                        &reg,
+                        b.x - reg.w / 2.0,
+                        b.y - reg.h + 2.4 * sp::S_PENG,
+                    ));
                 } else {
                     let [ex, ey, _, _] = b.extent.unwrap_or([-20.0, -52.0, 40.0, 52.0]);
                     let rot = folk::penguin_tilt(b, p, now) * PI / 180.0;

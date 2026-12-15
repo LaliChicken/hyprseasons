@@ -11,13 +11,17 @@ use crate::sprites::{self, Sprites, night as nt};
 use std::f32::consts::{PI, TAU};
 
 const WORD: (f32, f32, f32) = (1.0, 0.97, 0.98);
-pub const OWL_EXT: [f32; 4] = [-nt::OWL_W / 2.0, -nt::OWL_H, nt::OWL_W, nt::OWL_H];
-const FOX_EXT: [f32; 4] = [-18.0, -30.0, 40.0, 30.0];
-const COON_EXT: [f32; 4] = [-18.0, -34.0, 40.0, 34.0];
-const CRICKET_EXT: [f32; 4] = [-10.0, -15.0, 20.0, 15.0];
-const MOTH_EXT: [f32; 4] = [-14.0, -14.0, 28.0, 28.0];
-const BAT_FLY_EXT: [f32; 4] = [-20.0, -12.0, 40.0, 24.0];
-const BAT_HANG_EXT: [f32; 4] = [-10.0, 0.0, 20.0, 28.0];
+const fn scaled(e: [f32; 4]) -> [f32; 4] {
+    let k = nt::S_NIGHT;
+    [e[0] * k, e[1] * k, e[2] * k, e[3] * k]
+}
+pub const OWL_EXT: [f32; 4] = scaled([-nt::OWL_W / 2.0, -nt::OWL_H, nt::OWL_W, nt::OWL_H]);
+pub(crate) const FOX_EXT: [f32; 4] = scaled([-18.0, -30.0, 40.0, 30.0]);
+pub(crate) const COON_EXT: [f32; 4] = scaled([-18.0, -34.0, 40.0, 34.0]);
+pub(crate) const CRICKET_EXT: [f32; 4] = scaled([-10.0, -15.0, 20.0, 15.0]);
+pub(crate) const MOTH_EXT: [f32; 4] = scaled([-14.0, -14.0, 28.0, 28.0]);
+pub(crate) const BAT_FLY_EXT: [f32; 4] = scaled([-20.0, -12.0, 40.0, 24.0]);
+pub(crate) const BAT_HANG_EXT: [f32; 4] = scaled([-10.0, 0.0, 20.0, 28.0]);
 
 /// A window top an owl could sit on: (address, x along it).
 pub(super) fn perch_spot(w: &mut World, not: Option<&str>) -> Option<(String, f32)> {
@@ -293,7 +297,12 @@ impl NightSim {
                         0.0,
                     ));
                     if now < o.hoo_until {
-                        words.push(("hoo!", b.x + 20.0, b.y - nt::OWL_H - 12.0, 1.0));
+                        words.push((
+                            "hoo!",
+                            b.x + 20.0,
+                            b.y - nt::OWL_H * nt::S_NIGHT - 12.0,
+                            1.0,
+                        ));
                     }
                 }
                 Kind::Fox(fx) => {
@@ -383,7 +392,7 @@ impl NightSim {
                     let reg = sp_.get(&format!("coon:{pose}:{fc}"), || nt::raccoon(pose, fc));
                     // peeking: only the head shows above the grass
                     let sink = if r.state == CoonState::Peek {
-                        20.0
+                        20.0 * nt::S_NIGHT
                     } else {
                         0.0
                     };
@@ -391,8 +400,8 @@ impl NightSim {
                     let lantern = sp_.get("coon-lantern", nt::coon_lantern);
                     // hangs from the paw: the grip sits 1.5 px below the sprite's bottom line
                     let (lx, ly) = (
-                        b.x + fc * nt::COON_GRIP.0,
-                        b.y + 1.5 + nt::COON_GRIP.1 - 2.0,
+                        b.x + fc * nt::COON_GRIP.0 * nt::S_NIGHT,
+                        b.y + (1.5 + nt::COON_GRIP.1 - 2.0) * nt::S_NIGHT,
                     );
                     if carry && fc < 0.0 {
                         let sw = (t * 3.0).sin() * 0.15;

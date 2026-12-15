@@ -18,10 +18,13 @@ const DUCK_GAP: usize = 13;
 const TRAIL_LEN: usize = 120;
 const WORD: (f32, f32, f32) = (1.0, 0.97, 0.98);
 
-const BFLY_EXT: [f32; 4] = [-14.0, -12.0, 28.0, 24.0];
-const BEE_EXT: [f32; 4] = [-13.0, -11.0, 26.0, 22.0];
-const MAMA_EXT: [f32; 4] = [-20.0, -32.5, 40.0, 34.0];
-const BABY_EXT: [f32; 4] = [-11.0, -18.5, 22.0, 20.0];
+const fn scaled(e: [f32; 4], k: f32) -> [f32; 4] {
+    [e[0] * k, e[1] * k, e[2] * k, e[3] * k]
+}
+pub(crate) const BFLY_EXT: [f32; 4] = scaled([-14.0, -12.0, 28.0, 24.0], sp::S_BFLY);
+pub(crate) const BEE_EXT: [f32; 4] = scaled([-13.0, -11.0, 26.0, 22.0], sp::S_BEE);
+pub(crate) const MAMA_EXT: [f32; 4] = scaled([-20.0, -32.5, 40.0, 34.0], sp::S_SDUCK);
+pub(crate) const BABY_EXT: [f32; 4] = scaled([-11.0, -18.5, 22.0, 20.0], sp::S_SDUCK);
 const KIT_EXT: [f32; 4] = [
     -18.0 * sp::KITTY_S,
     -(sp::KIT_H - 1.5) * sp::KITTY_S,

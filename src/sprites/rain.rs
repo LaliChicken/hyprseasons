@@ -1,10 +1,13 @@
 //! Rainy-day sprites: puffy clouds, a chubby frog, a glossy rubber duck.
 
-use super::painter::INK;
+use super::CRITTER_SCALE;
+use super::painter::{INK, INK_SOFT};
 use super::painter::{Painter, Pt, Rgba, bbox, linear, lumpy, radial, rgb};
 use crate::util::Rng;
 use std::f32::consts::PI;
 
+pub const S_FROG: f32 = CRITTER_SCALE;
+pub const S_DUCK: f32 = CRITTER_SCALE;
 pub const UMB_R: f32 = 34.0;
 pub const UMB_W: f32 = 2.0 * UMB_R + 8.0;
 pub const UMB_H: f32 = UMB_R * 0.7 + 54.0;
@@ -91,7 +94,7 @@ fn cloud_shape(cx: f32, cy: f32, cw: f32, ch: f32, seed: u64) -> Vec<Pt> {
 /// state: sleepy | surprised | lit
 pub fn cloud(cw: f32, ch: f32, seed: u64, state: &str) -> Painter {
     let (w, h) = (cw + 12.0, ch + 12.0);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires(w as u32, h as u32);
     let (cx, cy) = (w / 2.0, h / 2.0 + 4.0);
     let lit = state == "lit";
     let base: Rgba = if lit {
@@ -111,11 +114,11 @@ pub fn cloud(cw: f32, ch: f32, seed: u64, state: &str) -> Painter {
     };
     let pts = cloud_shape(cx, cy, cw, ch, seed);
     let bb = bbox(&pts);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&pts),
         base,
         shadow,
-        Some((line, 1.4)),
+        Some((line, 1.2)),
         bb,
     );
     // soft highlights on the top puffs
@@ -169,16 +172,27 @@ pub fn cloud(cw: f32, ch: f32, seed: u64, state: &str) -> Painter {
     p
 }
 
+/// Three round toe pads on the end of a frog's hand or foot.
+fn toe_pads(p: &mut Painter, x: f32, y: f32, spread: f32, r: f32, c: Rgba) {
+    for k in [-1.0f32, 0.0, 1.0] {
+        p.circle(x + k * spread, y - k.abs() * r * 0.3, r);
+        p.fill(c);
+    }
+}
+
 /// state: sit | blink | jump
 pub fn frog(state: &str, facing: f32) -> Painter {
     let (w, h) = (34.0, 29.0);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_FROG) as u32, (h * S_FROG) as u32);
+    p.scale(S_FROG, S_FROG);
     if facing < 0.0 {
         p.flip_x(w);
     }
-    let green = rgb(0.52, 0.8, 0.46);
-    let shadow: Rgba = (0.18, 0.45, 0.2, 0.85);
-    let line = Some(((0.2, 0.42, 0.22, 0.9), 0.9));
+    let green = rgb(0.5, 0.8, 0.44);
+    let leg_c = rgb(0.42, 0.7, 0.38);
+    let shadow: Rgba = (0.12, 0.4, 0.16, 0.8);
+    let line = Some(((0.2, 0.42, 0.22, 0.85), 0.5));
+    let toe = rgb(0.62, 0.86, 0.5);
     let base = h - 2.0;
     if state == "jump" {
         for (y, len) in [(base - 6.0, 6.5f32), (base - 3.5, 5.5)] {
@@ -186,17 +200,43 @@ pub fn frog(state: &str, facing: f32) -> Painter {
                 &[(11.0, y), (7.0, y + 1.5), (11.0 - len, y + 2.5)],
                 4.2,
                 3.0,
-                (0.4, 0.68, 0.38, 1.0),
+                leg_c,
             );
-            p.blob(&lumpy(11.0 - len - 0.5, y + 2.8, 2.6, 1.6, 6, 0.1, 3));
-            p.fill((0.4, 0.68, 0.38, 1.0));
+            // webbed foot
+            let fx = 11.0 - len - 0.5;
+            p.blob(&[
+                (fx + 1.5, y + 1.6),
+                (fx - 2.5, y + 1.0),
+                (fx - 3.2, y + 3.0),
+                (fx - 2.4, y + 4.6),
+                (fx + 1.5, y + 4.0),
+            ]);
+            p.fill(leg_c);
+            for k in 0..3 {
+                p.circle(fx - 2.9 + k as f32 * 0.2, y + 1.2 + k as f32 * 1.6, 0.8);
+                p.fill(toe);
+            }
         }
     } else {
-        // folded back legs
+        // folded back legs, toes peeking out in front
         for x in [7.0f32, 27.0] {
             let leg = lumpy(x, base - 3.5, 4.6, 3.2, 10, 0.04, x as u64);
             let lb = bbox(&leg);
-            p.shaded(&|p: &mut Painter| p.blob(&leg), green, shadow, line, lb);
+            p.soft_shaded(&|p: &mut Painter| p.blob(&leg), green, shadow, line, lb);
+            p.spline(&[
+                (x - 3.0, base - 4.5),
+                (x, base - 6.0),
+                (x + 3.0, base - 4.5),
+            ]);
+            p.stroke((0.25, 0.5, 0.25, 0.45), 0.5, true);
+            toe_pads(
+                &mut p,
+                x + if x < 17.0 { -3.4 } else { 3.4 },
+                base - 0.4,
+                1.2,
+                0.8,
+                toe,
+            );
         }
     }
     // chubby body
@@ -211,7 +251,24 @@ pub fn frog(state: &str, facing: f32) -> Painter {
         (10.0, base + 0.4),
     ];
     let bb = bbox(&body);
-    p.shaded(&|p: &mut Painter| p.blob(&body), green, shadow, line, bb);
+    p.soft_shaded(&|p: &mut Painter| p.blob(&body), green, shadow, line, bb);
+    p.blob(&body);
+    p.clip();
+    // spots with pale rims, like a little tree frog
+    for (x, y, r) in [
+        (8.0f32, base - 10.0, 1.5f32),
+        (26.0, base - 11.0, 1.3),
+        (10.8, base - 13.6, 1.0),
+        (23.5, base - 13.8, 0.9),
+        (6.5, base - 6.5, 1.0),
+    ] {
+        p.circle(x, y, r + 0.5);
+        p.fill((0.66, 0.9, 0.55, 0.7));
+        p.circle(x, y, r);
+        p.fill((0.22, 0.5, 0.26, 0.75));
+    }
+    p.unclip();
+    // pale belly with soft throat lines
     let belly = lumpy(17.0, base - 4.6, 7.4, 4.4, 10, 0.02, 1);
     p.blob(&belly);
     p.fill_shader(linear(
@@ -219,58 +276,69 @@ pub fn frog(state: &str, facing: f32) -> Painter {
         base - 9.0,
         0.0,
         base,
-        &[(0.0, (0.9, 0.97, 0.74, 1.0)), (1.0, (0.78, 0.9, 0.6, 1.0))],
+        &[(0.0, (0.94, 0.99, 0.8, 1.0)), (1.0, (0.78, 0.9, 0.6, 1.0))],
     ));
-    // spots
-    for (x, y, r) in [
-        (8.5f32, base - 10.0, 1.3f32),
-        (25.5, base - 11.0, 1.1),
-        (11.0, base - 13.5, 0.9),
-    ] {
-        p.soft(x, y, r * 1.4, r * 1.2, (0.22, 0.5, 0.25, 0.6));
+    for k in 0..3 {
+        let y = base - 7.5 + k as f32 * 1.4;
+        p.spline(&[
+            (14.0 + k as f32 * 0.4, y),
+            (17.0, y + 0.5),
+            (20.0 - k as f32 * 0.4, y),
+        ]);
     }
+    p.stroke((0.7, 0.82, 0.55, 0.6), 0.4, true);
     // eye bumps with big glossy eyes
     for ex in [11.0f32, 23.0] {
         let bump = lumpy(ex, base - 16.5, 5.0, 4.6, 10, 0.02, ex as u64);
         let bb = bbox(&bump);
-        p.shaded(&|p: &mut Painter| p.blob(&bump), green, shadow, line, bb);
+        p.soft_shaded(&|p: &mut Painter| p.blob(&bump), green, shadow, line, bb);
         if state == "blink" {
             p.eye_closed(ex, base - 16.5, 2.4, (0.12, 0.2, 0.12, 1.0));
         } else {
-            p.circle(ex, base - 16.8, 3.4);
-            p.fill(rgb(1.0, 1.0, 1.0));
-            p.eye(ex + 0.6, base - 16.6, 2.2);
+            p.circle(ex, base - 16.8, 3.5);
+            p.fill(rgb(1.0, 1.0, 0.97));
+            p.eye_c(ex + 0.6, base - 16.6, 2.2, (0.55, 0.6, 0.2, 1.0));
         }
     }
     for bx in [8.5f32, 25.5] {
         p.blush(bx, base - 8.5, 2.3);
     }
-    // wide happy smile
+    // wide happy smile with a dimple at each end
     p.spline(&[(13.0, base - 10.5), (17.0, base - 8.4), (21.0, base - 10.5)]);
-    p.stroke((0.18, 0.35, 0.18, 1.0), 1.0, true);
-    // little front hands
-    for x in [12.5f32, 21.5] {
-        p.blob(&lumpy(x, base - 0.8, 2.2, 1.2, 7, 0.12, x as u64));
-        p.fill((0.42, 0.7, 0.38, 1.0));
+    p.stroke((0.18, 0.35, 0.18, 1.0), 0.9, true);
+    for (x, d) in [(13.0f32, -0.6f32), (21.0, 0.6)] {
+        p.move_to(x, base - 10.5);
+        p.line_to(x + d, base - 11.2);
     }
-    p.ink(INK);
+    p.stroke((0.18, 0.35, 0.18, 1.0), 0.6, true);
+    // little front hands with round toe pads
+    for x in [12.5f32, 21.5] {
+        p.taper(&[(x, base - 4.5), (x, base - 1.0)], 2.4, 2.0, leg_c);
+        toe_pads(&mut p, x, base - 0.4, 1.0, 0.75, toe);
+    }
+    p.ink(INK_SOFT);
+    // wet shine
+    p.soft(13.0, base - 14.5, 2.2, 0.9, (1.0, 1.0, 1.0, 0.75));
+    p.soft(24.5, base - 9.0, 1.4, 0.7, (1.0, 1.0, 1.0, 0.5));
     p
 }
 
 pub fn duck(facing: f32) -> Painter {
     let (w, h) = (42.0, 32.0);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_DUCK) as u32, (h * S_DUCK) as u32);
+    p.scale(S_DUCK, S_DUCK);
     if facing < 0.0 {
         p.flip_x(w);
     }
     let yellow = rgb(1.0, 0.86, 0.28);
-    let shadow: Rgba = (0.92, 0.55, 0.08, 0.85);
-    let line = Some(((0.82, 0.5, 0.1, 0.85), 1.0));
+    let shadow: Rgba = (0.9, 0.5, 0.05, 0.8);
+    let line = Some(((0.82, 0.5, 0.1, 0.8), 0.5));
     let base = h - 2.0;
-    // body with a perky tail
+    // body with a perky curled tail
     let body: Vec<Pt> = vec![
-        (3.0, base - 15.0),
-        (8.0, base - 11.0),
+        (2.5, base - 16.0),
+        (5.5, base - 13.5),
+        (8.5, base - 11.0),
         (17.0, base - 13.0),
         (27.0, base - 12.0),
         (33.5, base - 8.0),
@@ -280,55 +348,74 @@ pub fn duck(facing: f32) -> Painter {
         (3.5, base - 8.0),
     ];
     let bb = bbox(&body);
-    p.shaded(&|p: &mut Painter| p.blob(&body), yellow, shadow, line, bb);
-    // head
+    p.soft_shaded(&|p: &mut Painter| p.blob(&body), yellow, shadow, line, bb);
+    // head with a little curl on top
+    p.tuft(26.0, base - 26.5, -1.9, 3.2, 2.2, -0.45, yellow);
     let head = lumpy(27.0, base - 19.5, 7.8, 7.4, 12, 0.01, 2);
     let hb = bbox(&head);
-    p.shaded(&|p: &mut Painter| p.blob(&head), yellow, shadow, line, hb);
-    // bill
+    p.soft_shaded(&|p: &mut Painter| p.blob(&head), yellow, shadow, line, hb);
+    // two-part bill with a nostril and a shine
     let bill: Vec<Pt> = vec![
         (33.0, base - 21.0),
         (38.5, base - 21.8),
-        (41.2, base - 19.2),
-        (38.5, base - 16.4),
-        (33.0, base - 16.8),
+        (41.2, base - 19.6),
+        (38.5, base - 18.6),
+        (33.0, base - 18.4),
     ];
     let bl = bbox(&bill);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&bill),
-        rgb(1.0, 0.55, 0.18),
-        (0.8, 0.3, 0.05, 0.8),
-        Some(((0.75, 0.3, 0.08, 0.8), 0.8)),
+        rgb(1.0, 0.58, 0.2),
+        (0.8, 0.3, 0.05, 0.7),
+        Some(((0.75, 0.3, 0.08, 0.8), 0.5)),
         bl,
     );
-    p.spline(&[
-        (34.0, base - 18.9),
-        (37.5, base - 18.8),
-        (40.5, base - 19.2),
-    ]);
-    p.stroke((0.8, 0.35, 0.08, 0.7), 0.7, true);
-    p.eye(29.5, base - 21.0, 1.7);
+    let lower: Vec<Pt> = vec![
+        (33.2, base - 18.6),
+        (38.0, base - 18.8),
+        (40.2, base - 18.2),
+        (38.0, base - 16.4),
+        (33.2, base - 16.8),
+    ];
+    p.blob(&lower);
+    p.fill(rgb(0.95, 0.45, 0.15));
+    p.ellipse(36.4, base - 20.2, 0.6, 0.35);
+    p.fill((0.6, 0.25, 0.05, 0.7));
+    p.ellipse(36.0, base - 21.0, 1.6, 0.4);
+    p.fill((1.0, 0.95, 0.8, 0.6));
+    p.eye_c(29.5, base - 21.0, 1.7, (0.3, 0.45, 0.8, 1.0));
     p.blush(28.0, base - 16.2, 2.2);
-    // wing
+    // wing, moulded with three feather ridges
     let wing: Vec<Pt> = vec![
         (10.0, base - 9.5),
         (16.0, base - 11.5),
         (22.0, base - 9.0),
         (19.0, base - 5.5),
         (12.5, base - 5.5),
+        (8.5, base - 6.5),
     ];
     let wb = bbox(&wing);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&wing),
         rgb(1.0, 0.8, 0.22),
         shadow,
-        Some(((0.85, 0.55, 0.1, 0.7), 0.8)),
+        Some(((0.85, 0.55, 0.1, 0.7), 0.5)),
         wb,
     );
+    for k in 0..3 {
+        let y = base - 8.8 + k as f32 * 1.2;
+        p.spline(&[
+            (11.0 + k as f32, y + 0.8),
+            (15.5, y),
+            (20.0 - k as f32 * 0.8, y + 0.6),
+        ]);
+    }
+    p.stroke((0.88, 0.58, 0.1, 0.6), 0.45, true);
+    p.ink(INK_SOFT);
     // shiny rubber highlights
-    p.soft(24.0, base - 23.5, 2.6, 1.6, (1.0, 1.0, 1.0, 0.8));
-    p.soft(14.0, base - 11.5, 4.5, 1.6, (1.0, 1.0, 0.95, 0.6));
-    p.ink(INK);
+    p.soft(24.0, base - 23.5, 2.6, 1.6, (1.0, 1.0, 1.0, 0.85));
+    p.soft(14.0, base - 11.8, 4.5, 1.4, (1.0, 1.0, 0.95, 0.6));
+    p.soft(30.0, base - 6.0, 2.0, 1.0, (1.0, 1.0, 0.95, 0.4));
     p
 }
 

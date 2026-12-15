@@ -464,8 +464,16 @@ impl ReefSim {
 
     pub(crate) fn launch(&mut self, w: &mut World, kind: Kind) {
         let (s, half, ext) = match &kind {
-            Kind::Whale(s) => (s, rs::WHALE_W / 2.0, super::reeffolk::WHALE_EXT),
-            Kind::Turtle(s) => (s, rs::TURTLE_W / 2.0, super::reeffolk::TURTLE_EXT),
+            Kind::Whale(s) => (
+                s,
+                rs::WHALE_W * rs::S_REEF / 2.0,
+                super::reeffolk::WHALE_EXT,
+            ),
+            Kind::Turtle(s) => (
+                s,
+                rs::TURTLE_W * rs::S_REEF / 2.0,
+                super::reeffolk::TURTLE_EXT,
+            ),
             _ => return,
         };
         let x = if s.dir > 0.0 { -half } else { w.w + half };

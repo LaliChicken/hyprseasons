@@ -1,14 +1,15 @@
 //! Autumn sprites: real leaf silhouettes with veins, a spiky-soft hedgehog, a
 //! bushy squirrel, acorns and mushrooms.
 
-use super::painter::INK;
+use super::CRITTER_SCALE;
+use super::painter::{INK, INK_SOFT};
 use super::painter::{Painter, Pt, Rgba, Src, bbox, darker, linear, lumpy, rgb};
 use crate::util::Rng;
 use std::f32::consts::PI;
 
 pub const SHAPES: usize = 5; // maple, oak, birch, willow, ginkgo
-pub const HOG_S: f32 = 1.4;
-pub const SQ_S: f32 = 1.25;
+pub const HOG_S: f32 = 1.4 * CRITTER_SCALE;
+pub const SQ_S: f32 = 1.25 * CRITTER_SCALE;
 const SPINE: Rgba = (0.5, 0.34, 0.21, 1.0);
 const SPINE_DARK: Rgba = (0.27, 0.17, 0.1, 1.0);
 const SPINE_TIP: Rgba = (0.9, 0.8, 0.62, 1.0);
@@ -259,15 +260,15 @@ fn spine_coat(p: &mut Painter, cx: f32, cy: f32, rx: f32, ry: f32, a0: f32, a1: 
     outline.push((cx + a1.cos() * rx * 0.55, cy + a1.sin() * ry * 0.55));
     outline.push((cx, cy + ry * 0.15));
     let bb = bbox(&outline);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&outline),
         SPINE,
         (0.15, 0.08, 0.04, 0.85),
         Some(((0.2, 0.12, 0.07, 0.9), 0.8)),
         bb,
     );
-    for row in 0..3 {
-        let rr = 0.55 + row as f32 * 0.2;
+    for row in 0..4 {
+        let rr = 0.5 + row as f32 * 0.16;
         let count = 9 + row * 3;
         for i in 0..count {
             let a = a0 + (a1 - a0) * (i as f32 + rng.range(0.1, 0.9)) / count as f32;
@@ -294,7 +295,7 @@ fn spine_coat(p: &mut Painter, cx: f32, cy: f32, rx: f32, ry: f32, a0: f32, a1: 
 /// pose: walk1 | walk2 | sniff | lookup | ball | burrow | achoo
 pub fn hedgehog(pose: &str, facing: f32) -> Painter {
     let (w, h) = (48.0, 34.0);
-    let mut p = Painter::new((w * HOG_S) as u32, (h * HOG_S) as u32);
+    let mut p = Painter::hires((w * HOG_S) as u32, (h * HOG_S) as u32);
     p.scale(HOG_S, HOG_S);
     if facing < 0.0 {
         p.flip_x(w);
@@ -310,7 +311,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         p.eye_closed(cx + r * 0.28, cy + r * 0.32, 1.2, ink);
         p.circle(cx + r * 0.72, cy + r * 0.52, 1.3);
         p.fill(ink);
-        p.ink(INK);
+        p.ink(INK_SOFT);
         return p;
     }
     if pose == "burrow" {
@@ -323,7 +324,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
             (35.0, base + 0.5),
         ];
         let sb = bbox(&snout);
-        p.shaded(
+        p.soft_shaded(
             &|p: &mut Painter| p.blob(&snout),
             CREAM,
             CREAM_SHADOW,
@@ -334,7 +335,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         p.circle(41.0, base - 2.2, 1.7);
         p.fill(ink);
         p.blush(36.0, base - 1.5, 1.6);
-        p.ink(INK);
+        p.ink(INK_SOFT);
         return p;
     }
     // stubby feet
@@ -343,20 +344,22 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         "walk2" => -1.5,
         _ => 0.0,
     };
+    let leg_c = (0.5, 0.34, 0.25, 1.0);
     for fx in [13.0 + step, 18.0 - step, 28.0 - step, 33.0 + step] {
-        p.stub(
-            fx,
-            base - 5.0,
-            base + 0.5,
-            4.0,
-            (0.45, 0.3, 0.22, 1.0),
-            None,
+        p.leg(
+            (fx, base - 5.0),
+            (fx + 0.2, base - 0.6),
+            3.6,
+            leg_c,
+            (0.62, 0.45, 0.34, 1.0),
+            (0.3, 0.18, 0.12, 0.8),
+            1.0,
         );
     }
     // round cream tummy
     let belly = lumpy(23.0, base - 8.0, 13.0, 7.5, 14, 0.02, 4);
     let bb = bbox(&belly);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&belly),
         CREAM,
         CREAM_SHADOW,
@@ -377,20 +380,25 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
     // big round face with a little button snout
     let up = pose == "lookup";
     let (hx, hy) = (33.0, base - if up { 15.0 } else { 12.0 });
-    let ear = lumpy(hx - 3.0, hy - 7.5, 3.0, 2.8, 8, 0.03, 1);
-    let eb = bbox(&ear);
-    p.shaded(
-        &|p: &mut Painter| p.blob(&ear),
+    p.ear(
+        (hx - 6.0, hy - 5.0),
+        (hx - 3.2, hy - 10.6),
+        (hx - 0.4, hy - 5.6),
         (0.88, 0.7, 0.55, 1.0),
-        CREAM_SHADOW,
-        Some(((0.55, 0.4, 0.28, 0.8), 0.6)),
-        eb,
+        (1.0, 0.66, 0.68, 1.0),
     );
-    p.circle(hx - 3.0, hy - 7.3, 1.3);
-    p.fill((1.0, 0.68, 0.7, 1.0));
+    // a soft fringe where the spines meet the face
+    for (dx, dy, a) in [
+        (-6.0f32, -5.5f32, -2.5f32),
+        (-7.6, -1.5, 3.0),
+        (-7.4, 2.5, 2.8),
+        (-5.8, 6.0, 2.5),
+    ] {
+        p.tuft(hx + dx - 0.6, hy + dy, a, 3.6, 2.8, 0.2, CREAM);
+    }
     let face = lumpy(hx, hy, 8.5, 8.0, 14, 0.02, 6);
     let fb = bbox(&face);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&face),
         CREAM,
         CREAM_SHADOW,
@@ -400,7 +408,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
     let sniff = if pose == "sniff" { 1.0 } else { 0.0 };
     let snout = lumpy(hx + 7.5 + sniff, hy + 1.2, 4.0, 3.2, 10, 0.02, 7);
     let sb = bbox(&snout);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&snout),
         CREAM,
         CREAM_SHADOW,
@@ -418,7 +426,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         p.stroke(ink, 1.1, true);
         p.open_mouth(hx + 6.5, hy + 4.0, 1.5);
     } else {
-        p.eye(hx + 2.4, hy - 1.8, 2.1);
+        p.eye_c(hx + 2.4, hy - 1.8, 2.1, (0.45, 0.28, 0.18, 1.0));
         p.spline(&[
             (hx + 5.0, hy + 4.2),
             (hx + 6.5, hy + 5.2),
@@ -427,7 +435,13 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
         p.stroke((0.4, 0.25, 0.18, 0.9), 0.8, true);
     }
     p.blush(hx - 1.0, hy + 3.4, 2.1);
-    p.ink(INK);
+    p.whiskers(nx - 2.0, hy + 2.2, 3.6, 1.0, (0.55, 0.4, 0.3, 0.55));
+    // freckles on the snout
+    for (dx, dy) in [(-3.6f32, 1.6f32), (-2.6, 2.6), (-4.4, 2.8)] {
+        p.circle(nx + dx, hy + dy, 0.3);
+        p.fill((0.6, 0.42, 0.3, 0.6));
+    }
+    p.ink(INK_SOFT);
     p
 }
 
@@ -436,7 +450,7 @@ pub fn hedgehog(pose: &str, facing: f32) -> Painter {
 /// pose: run1 | run2 | alert, optionally carrying an acorn
 pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
     let (w, h) = (44.0, 36.0);
-    let mut p = Painter::new((w * SQ_S) as u32, (h * SQ_S) as u32);
+    let mut p = Painter::hires((w * SQ_S) as u32, (h * SQ_S) as u32);
     p.scale(SQ_S, SQ_S);
     if facing < 0.0 {
         p.flip_x(w);
@@ -498,7 +512,7 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
         }
     }
     let tb = bbox(&tail);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&tail),
         (0.82, 0.44, 0.19, 1.0),
         fur_shadow,
@@ -533,23 +547,51 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
         ],
     };
     for (a, b) in legs {
-        p.taper(&[a, b], 4.2, 3.6, darker(fur, 0.8));
-        p.circle(b.0, b.1 - 1.2, 2.1);
-        p.fill(darker(fur, 0.7));
+        p.leg(
+            a,
+            (b.0, b.1 - 0.8),
+            3.8,
+            darker(fur, 0.82),
+            darker(fur, 0.72),
+            (0.35, 0.15, 0.05, 0.8),
+            1.0,
+        );
     }
     // a round little body
     let stretch = if pose == "run1" { 1.4 } else { 1.15 };
     let body = lumpy(24.0, base - 8.0, 7.5 * stretch, 7.5, 12, 0.02, 3);
     let bb = bbox(&body);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&body),
         fur,
         fur_shadow,
         fur_line,
         bb,
     );
+    p.blob(&body);
+    p.clip();
+    p.fur_patch(
+        22.0,
+        base - 10.0,
+        7.0 * stretch,
+        4.0,
+        2.9,
+        12,
+        2.6,
+        (0.6, 0.28, 0.08, 0.45),
+        5,
+    );
+    p.unclip();
     p.blob(&lumpy(27.5, base - 6.0, 5.0, 3.8, 10, 0.03, 4));
     p.fill(belly);
+    // chest fluff
+    p.tuft_row(
+        &[(26.0, base - 8.5), (28.0, base - 9.0), (30.0, base - 8.2)],
+        -1.4,
+        2.6,
+        2.2,
+        belly,
+    );
     // big round head with a tufted ear
     let hy = base - if pose == "alert" { 20.0 } else { 17.0 };
     let ear: Vec<Pt> = vec![
@@ -558,10 +600,14 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
         (30.5, hy - 12.0),
         (33.5, hy - 6.0),
     ];
-    p.blob(&ear);
-    p.fill(darker(fur, 0.85));
-    p.blob(&[(29.6, hy - 6.0), (30.2, hy - 9.8), (32.0, hy - 6.5)]);
-    p.fill((1.0, 0.72, 0.7, 1.0));
+    let _ = ear;
+    p.ear(
+        (28.0, hy - 4.0),
+        (30.0, hy - 11.8),
+        (33.5, hy - 6.0),
+        darker(fur, 0.88),
+        (1.0, 0.7, 0.68, 1.0),
+    );
     p.taper(
         &[(30.3, hy - 11.0), (29.5, hy - 13.5)],
         1.8,
@@ -570,7 +616,7 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
     );
     let head = lumpy(33.5, hy, 8.6, 7.8, 14, 0.02, 5);
     let hb = bbox(&head);
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&head),
         fur,
         fur_shadow,
@@ -579,9 +625,12 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
     );
     p.blob(&lumpy(37.5, hy + 3.2, 4.4, 3.0, 8, 0.03, 6));
     p.fill(belly);
-    p.eye(35.6, hy - 1.6, 2.1);
-    p.ellipse(41.3, hy + 1.4, 1.4, 1.1);
-    p.fill((0.15, 0.08, 0.06, 1.0));
+    // cheek fluff
+    p.tuft(29.0, hy + 3.5, 2.6, 3.0, 2.6, -0.25, fur);
+    p.tuft(28.2, hy + 1.0, 3.0, 2.6, 2.2, -0.2, fur);
+    p.eye_c(35.6, hy - 1.6, 2.1, (0.45, 0.25, 0.15, 1.0));
+    p.nose(41.3, hy + 1.4, 1.3, (0.2, 0.1, 0.08, 1.0));
+    p.whiskers(40.0, hy + 2.4, 4.4, 1.0, (0.45, 0.25, 0.12, 0.55));
     p.cat_mouth(40.6, hy + 2.6, 1.0, (0.45, 0.22, 0.12, 1.0));
     p.blush(32.0, hy + 3.2, 1.9);
     if carry {
@@ -591,8 +640,11 @@ pub fn squirrel(pose: &str, carry: bool, facing: f32) -> Painter {
     for dx in [0.0f32, 3.2] {
         p.blob(&lumpy(33.5 + dx, hy + 9.5, 2.0, 1.6, 6, 0.05, 7));
         p.fill(darker(fur, 0.9));
+        p.move_to(33.5 + dx + 0.6, hy + 8.6);
+        p.line_to(33.5 + dx + 0.8, hy + 10.4);
+        p.stroke((0.4, 0.18, 0.06, 0.6), 0.35, true);
     }
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 

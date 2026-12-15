@@ -3,7 +3,8 @@
 //! (whale, jellyfish, reef fish, clownfish, octopus, seahorses, sea turtle and
 //! manta ray). Everything that swims faces right; flip it when it's drawn.
 
-use super::painter::INK;
+use super::CRITTER_SCALE;
+use super::painter::{INK, INK_SOFT};
 use super::painter::{Painter, Pt, Rgba, bbox, darker, linear, lumpy};
 use std::f32::consts::{PI, TAU};
 
@@ -29,6 +30,8 @@ pub const CHEST_W: f32 = 42.0;
 pub const CHEST_H: f32 = 36.0;
 pub const ANEMONE_W: f32 = 56.0;
 pub const ANEMONE_H: f32 = 36.0;
+/// Reef critters are drawn this much bigger than their designs.
+pub const S_REEF: f32 = CRITTER_SCALE;
 pub const WHALE_W: f32 = 168.0;
 pub const WHALE_H: f32 = 98.0;
 pub const FISH_W: f32 = 26.0;
@@ -68,6 +71,18 @@ fn shape(p: &mut Painter, pts: &[Pt], base: Rgba, shadow: Rgba, line: Option<f32
         base,
         shadow,
         line.map(|w| (darker(base, 0.55), w)),
+        bb,
+    );
+}
+
+/// Like `shape`, with the soft critter shading.
+fn soft_shape(p: &mut Painter, pts: &[Pt], base: Rgba, shadow: Rgba, line: Option<f32>) {
+    let bb = bbox(pts);
+    p.soft_shaded(
+        &|p: &mut Painter| p.blob(pts),
+        base,
+        shadow,
+        line.map(|w| (darker(base, 0.55), w * 0.6)),
         bb,
     );
 }
@@ -856,7 +871,8 @@ pub fn anemone(wave: usize) -> Painter {
 /// The whale: "swim1"/"swim2" (tail up/down), "blink" or "sing".
 pub fn whale(pose: &str) -> Painter {
     let (w, h) = (WHALE_W, WHALE_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let body = (0.82, 0.86, 0.99);
     let dark = (0.63, 0.68, 0.95);
     let tail = if pose == "swim2" { 7.0 } else { -3.0 };
@@ -879,11 +895,11 @@ pub fn whale(pose: &str) -> Painter {
         (16.0, ty + 5.0),
     ];
     for lobe in [low, high] {
-        shape(&mut p, &lobe, rgba(dark, 1.0), shade(dark), Some(0.7));
+        soft_shape(&mut p, &lobe, rgba(dark, 1.0), shade(dark), Some(0.7));
     }
     // far flipper
     let far: Vec<Pt> = vec![(112.0, 70.0), (120.0, 82.0), (118.0, 92.0), (106.0, 82.0)];
-    shape(&mut p, &far, rgba(dark, 1.0), shade(dark), None);
+    soft_shape(&mut p, &far, rgba(dark, 1.0), shade(dark), None);
     // body: a big round head sweeping back to a slim tail
     let pts: Vec<Pt> = vec![
         (21.0, 30.0 + tail),
@@ -900,13 +916,16 @@ pub fn whale(pose: &str) -> Painter {
         (21.0, 39.0 + tail),
     ];
     // shaded as if it were all head, so the shine lands on its back
-    p.shaded(
+    p.soft_shaded(
         &|p: &mut Painter| p.blob(&pts),
         rgba(body, 1.0),
         (0.52, 0.56, 0.92, 0.6),
-        Some((darker(rgba(body, 1.0), 0.55), 0.9)),
+        Some((darker(rgba(body, 1.0), 0.55), 0.6)),
         (66.0, 15.0, 160.0, 81.0),
     );
+    // a blowhole on top of the head
+    p.ellipse(118.0, 18.4, 3.2, 1.0);
+    p.fill((0.55, 0.6, 0.9, 0.8));
     // pale, grooved belly
     let belly: Vec<Pt> = vec![
         (154.0, 60.0),
@@ -926,7 +945,11 @@ pub fn whale(pose: &str) -> Painter {
             (82.0 + d, 69.5 + d * 0.55),
         ]);
     }
-    p.stroke((0.66, 0.72, 0.96, 0.85), 1.0, true);
+    p.stroke((0.66, 0.72, 0.96, 0.85), 0.8, true);
+    p.blob(&belly);
+    p.clip();
+    p.soft(110.0, 76.0, 30.0, 6.0, (0.75, 0.8, 1.0, 0.35));
+    p.unclip();
     // dappled light along its back
     for i in 0..16u32 {
         let u = hash(i, 1);
@@ -955,7 +978,9 @@ pub fn whale(pose: &str) -> Painter {
         (112.0, 79.0),
         (116.0, 69.0),
     ];
-    shape(&mut p, &near, rgba(dark, 1.0), shade(dark), Some(0.8));
+    soft_shape(&mut p, &near, rgba(dark, 1.0), shade(dark), Some(0.8));
+    p.spline(&[(104.0, 70.0), (95.0, 79.0), (86.0, 89.0 + fl)]);
+    p.stroke((0.92, 0.94, 1.0, 0.6), 1.2, true);
     // face
     match pose {
         "sing" => {
@@ -969,21 +994,22 @@ pub fn whale(pose: &str) -> Painter {
             p.cat_mouth(139.0, 53.5, 3.4, DARK);
         }
         _ => {
-            p.eye(124.0, 47.0, 4.0);
-            p.eye(150.0, 46.0, 3.5);
+            p.eye_c(124.0, 47.0, 4.0, (0.35, 0.42, 0.75, 1.0));
+            p.eye_c(150.0, 46.0, 3.5, (0.35, 0.42, 0.75, 1.0));
             p.cat_mouth(139.0, 53.0, 3.4, DARK);
         }
     }
     p.blush(115.0, 57.0, 5.0);
     p.blush(153.0, 56.0, 3.4);
-    p.ink(INK * 1.2);
+    p.ink(INK_SOFT * 1.2);
     p
 }
 
 /// Reef fish for the schools: 0 butterflyfish, 1 blue tang, 2 pink anthias.
 pub fn fish(scheme: usize, flap: usize) -> Painter {
     let (w, h) = (FISH_W, FISH_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let (body, fin, band): (Rgb, Rgb, Rgba) = match scheme % FISH_SCHEMES {
         0 => (
             (1.0, 0.86, 0.42),
@@ -1001,9 +1027,20 @@ pub fn fish(scheme: usize, flap: usize) -> Painter {
         (4.0, cy + d * 0.5),
         (2.0, cy + 5.5 + d),
     ];
-    shape(&mut p, &tail, rgba(fin, 1.0), shade(fin), None);
+    soft_shape(&mut p, &tail, rgba(fin, 1.0), shade(fin), None);
+    // fin rays
+    for k in [-3.5f32, -1.5, 1.5, 3.5] {
+        p.move_to(8.0, cy + k * 0.3);
+        p.line_to(3.2, cy + k + d * 0.6);
+    }
+    p.stroke(rgba(mix(fin, body, 0.6), 0.6), 0.35, true);
     let dorsal: Vec<Pt> = vec![(9.0, cy - 5.0), (14.0, 1.0), (19.0, cy - 5.0)];
-    shape(&mut p, &dorsal, rgba(fin, 1.0), shade(fin), None);
+    soft_shape(&mut p, &dorsal, rgba(fin, 1.0), shade(fin), None);
+    for k in [11.5f32, 14.0, 16.5] {
+        p.move_to(k, cy - 4.8);
+        p.line_to(k - 0.4, 2.6 + (k - 14.0).abs() * 0.4);
+    }
+    p.stroke(rgba(mix(fin, body, 0.6), 0.6), 0.3, true);
     let oval: Vec<Pt> = vec![
         (7.0, cy),
         (11.0, cy - 5.8),
@@ -1012,21 +1049,39 @@ pub fn fish(scheme: usize, flap: usize) -> Painter {
         (18.0, cy + 6.2),
         (11.0, cy + 5.6),
     ];
-    shape(&mut p, &oval, rgba(body, 1.0), shade(body), None);
+    soft_shape(&mut p, &oval, rgba(body, 1.0), shade(body), None);
+    p.blob(&oval);
+    p.clip();
+    // shimmering scales
+    for row in 0..3 {
+        let y = cy - 3.0 + row as f32 * 2.6;
+        let pts: Vec<Pt> = (0..4)
+            .map(|i| (9.5 + i as f32 * 2.4 + (row % 2) as f32 * 1.2, y))
+            .collect();
+        p.scallops(&pts, 1.0, rgba(mix(body, (1.0, 1.0, 1.0), 0.5), 0.45), 0.35);
+    }
     for (x, hh) in [(11.5f32, 4.6f32), (15.8, 5.4)] {
         p.spline(&[(x, cy - hh), (x - 1.0, cy), (x, cy + hh)]);
     }
     p.stroke(band, 1.9, true);
-    p.eye(20.4, cy - 1.2, 1.7);
+    // gill line
+    p.spline(&[(18.2, cy - 3.6), (17.4, cy), (18.2, cy + 3.6)]);
+    p.stroke(rgba(mix(body, (0.3, 0.2, 0.4), 0.4), 0.5), 0.4, true);
+    p.unclip();
+    // little side fin
+    p.blob(&[(15.5, cy + 1.0), (12.5, cy + 3.2), (15.0, cy + 3.6)]);
+    p.fill(rgba(fin, 0.9));
+    p.eye_c(20.4, cy - 1.2, 1.7, (0.3, 0.3, 0.5, 1.0));
     p.blush(19.5, cy + 2.4, 1.2);
-    p.ink(INK * 0.85);
+    p.ink(INK_SOFT * 0.85);
     p
 }
 
 /// A clownfish, "swim1", "swim2" or a "peek" (just its face).
 pub fn clown(pose: &str) -> Painter {
     let (w, h) = (CLOWN_W, CLOWN_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let orange = (1.0, 0.56, 0.26);
     let white = (1.0, 0.98, 0.95, 1.0);
     let cy = h / 2.0;
@@ -1038,10 +1093,10 @@ pub fn clown(pose: &str) -> Painter {
             (1.5, cy + d * 0.6),
             (2.5, cy + 4.5 + d),
         ];
-        shape(&mut p, &tail, rgba(orange, 1.0), shade(orange), None);
+        soft_shape(&mut p, &tail, rgba(orange, 1.0), shade(orange), None);
     }
     let fin: Vec<Pt> = vec![(9.5, cy - 5.5), (14.0, 0.8), (20.0, cy - 5.5)];
-    shape(&mut p, &fin, rgba(orange, 1.0), shade(orange), None);
+    soft_shape(&mut p, &fin, rgba(orange, 1.0), shade(orange), None);
     let oval: Vec<Pt> = vec![
         (6.5, cy),
         (11.0, cy - 6.0),
@@ -1050,16 +1105,36 @@ pub fn clown(pose: &str) -> Painter {
         (19.0, cy + 7.2),
         (11.0, cy + 5.8),
     ];
-    shape(&mut p, &oval, rgba(orange, 1.0), shade(orange), None);
-    for (x, hh, wd) in [(16.6f32, 6.4f32, 3.0f32), (9.6, 3.9, 2.2)] {
+    soft_shape(&mut p, &oval, rgba(orange, 1.0), shade(orange), None);
+    p.blob(&oval);
+    p.clip();
+    // white bands edged in black
+    for (x, hh, wd) in [(16.6f32, 7.4f32, 3.0f32), (9.6, 5.0, 2.2)] {
+        p.spline(&[(x, cy - hh), (x + 1.0, cy), (x, cy + hh)]);
+        p.stroke(DARK, wd + 1.1, false);
         p.spline(&[(x, cy - hh), (x + 1.0, cy), (x, cy + hh)]);
         p.stroke(white, wd, false);
     }
-    p.eye(21.8, cy - 1.4, 2.0);
+    p.unclip();
+    // black-tipped fins
+    for (a, b) in [
+        ((10.0f32, cy - 5.2), (14.0, 1.2)),
+        ((14.0, 1.2), (19.6, cy - 5.2)),
+    ] {
+        p.move_to(a.0, a.1);
+        p.line_to(b.0, b.1);
+    }
+    p.stroke((DARK.0, DARK.1, DARK.2, 0.8), 0.6, true);
+    p.blob(&[(16.0, cy + 1.6), (12.8, cy + 4.0), (15.6, cy + 4.4)]);
+    p.fill(rgba(orange, 1.0));
+    p.move_to(12.8, cy + 4.0);
+    p.line_to(15.6, cy + 4.4);
+    p.stroke((DARK.0, DARK.1, DARK.2, 0.8), 0.5, true);
+    p.eye_c(21.8, cy - 1.4, 2.0, (0.55, 0.35, 0.2, 1.0));
     p.spline(&[(23.4, cy + 2.8), (24.6, cy + 3.0), (25.4, cy + 2.0)]);
     p.stroke(DARK, 0.9, true);
     p.blush(20.4, cy + 3.0, 1.4);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -1069,7 +1144,8 @@ pub const JELLY_COLORS: [Rgb; JELLY_SCHEMES] =
 /// A smiling jellyfish; `pose` "a"/"b" wave the tentacles, "boing" is clicked.
 pub fn jelly(pose: &str, scheme: usize) -> Painter {
     let (w, h) = (JELLY_W, JELLY_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let c = JELLY_COLORS[scheme % JELLY_SCHEMES];
     let deep = mix(c, (0.56, 0.56, 0.95), 0.45);
     let cx = w / 2.0;
@@ -1078,6 +1154,18 @@ pub fn jelly(pose: &str, scheme: usize) -> Painter {
         "b" => -1.0,
         _ => 2.0,
     };
+    // long fine tentacles trailing behind
+    for k in 0..6 {
+        let x = cx - 14.0 + k as f32 * 5.6;
+        let sw = s * if k % 2 == 0 { 1.6 } else { -1.2 };
+        p.spline(&[
+            (x, 29.0),
+            (x + sw, 38.0),
+            (x - sw, 47.0),
+            (x + sw * 0.5, 57.0),
+        ]);
+    }
+    p.stroke(rgba(deep, 0.55), 0.6, true);
     // frilly arms behind
     for k in 0..4 {
         let x = cx - 10.5 + k as f32 * 7.0;
@@ -1094,6 +1182,12 @@ pub fn jelly(pose: &str, scheme: usize) -> Painter {
             2.2,
             rgba(if k % 2 == 0 { deep } else { c }, 0.95),
         );
+        // ruffles along each arm
+        for t in [0.3f32, 0.55, 0.8] {
+            let y = 28.0 + len * t;
+            p.circle(x + sw * (if t < 0.5 { 1.0 } else { -0.8 }) + 2.4, y, 1.1);
+            p.fill(rgba(mix(c, (1.0, 1.0, 1.0), 0.4), 0.85));
+        }
     }
     // bell
     let wide = if pose == "boing" { 2.0 } else { 0.0 };
@@ -1111,7 +1205,24 @@ pub fn jelly(pose: &str, scheme: usize) -> Painter {
         (cx - 6.0, 29.5),
         (cx - 12.0, 32.0),
     ];
-    shape(&mut p, &bell, rgba(c, 1.0), shade(c), Some(0.8));
+    soft_shape(&mut p, &bell, rgba(c, 1.0), shade(c), Some(0.8));
+    p.blob(&bell);
+    p.clip();
+    // a soft glow inside and faint ribs running down the bell
+    p.soft(cx, 18.0, 14.0, 10.0, (1.0, 1.0, 1.0, 0.45));
+    for k in -3..=3 {
+        let x = cx + k as f32 * 5.5;
+        p.spline(&[
+            (cx + k as f32 * 1.5, 4.0 + wide),
+            (x, 16.0 + wide),
+            (x * 1.0 + k as f32 * 0.8, 31.0),
+        ]);
+    }
+    p.stroke(rgba(deep, 0.25), 0.45, true);
+    // a frilled rim
+    let rim: Vec<Pt> = (0..8).map(|i| (cx - 16.0 + i as f32 * 4.5, 29.0)).collect();
+    p.scallops(&rim, 2.0, rgba(mix(c, (1.0, 1.0, 1.0), 0.6), 0.8), 0.6);
+    p.unclip();
     for (x, y, r) in [
         (-11.0f32, 10.5f32, 2.4f32),
         (-6.0, 6.8, 1.5),
@@ -1126,13 +1237,13 @@ pub fn jelly(pose: &str, scheme: usize) -> Painter {
         p.eye_closed(cx + ex, ey, 2.8, DARK);
         p.open_mouth(cx, ey + 3.4, 2.8);
     } else {
-        p.eye(cx - ex, ey, 2.2);
-        p.eye(cx + ex, ey, 2.2);
+        p.eye_c(cx - ex, ey, 2.2, (0.5, 0.4, 0.75, 1.0));
+        p.eye_c(cx + ex, ey, 2.2, (0.5, 0.4, 0.75, 1.0));
         p.open_mouth(cx, ey + 2.6, 1.9);
     }
     p.blush(cx - 12.0, ey + 4.2, 2.6);
     p.blush(cx + 12.0, ey + 4.2, 2.6);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -1147,7 +1258,8 @@ pub const OCTO_COLORS: [Rgb; OCTO_SCHEMES] = [
 /// `look` is where its eyes point (-1, 0, 1).
 pub fn octopus(pose: &str, look: i32, scheme: usize) -> Painter {
     let (w, h) = (OCTO_W, OCTO_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let c = OCTO_COLORS[scheme % OCTO_SCHEMES];
     let pale = mix(c, (1.0, 1.0, 0.95), 0.6);
     let deep = mix(c, (0.5, 0.2, 0.55), 0.25);
@@ -1167,6 +1279,11 @@ pub fn octopus(pose: &str, look: i32, scheme: usize) -> Painter {
                 2.6,
                 rgba(if i % 2 == 0 { deep } else { c }, 1.0),
             );
+            for t in [0.5f32, 0.8] {
+                let x = cx + u * (9.0 + (9.0 * k) * t);
+                p.circle(x - u * 1.4, base - 14.0 + 12.0 * t, 0.9);
+                p.fill(rgba(pale, 0.9));
+            }
         }
     } else {
         // arms curled on the ledge
@@ -1188,6 +1305,15 @@ pub fn octopus(pose: &str, look: i32, scheme: usize) -> Painter {
                 2.8,
                 rgba(if inner { c } else { deep }, 1.0),
             );
+            // suckers along the curl
+            for (t, r) in [(0.55f32, 1.1f32), (0.8, 0.9)] {
+                let x = cx + dx * (0.3 + 0.7 * t) + cur * 0.4;
+                let y = base - 11.0 + (11.0 + dy) * (0.5 + t * 0.6) - 0.6;
+                p.circle(x, y, r);
+                p.fill(rgba(pale, 0.95));
+                p.circle(x, y, r * 0.45);
+                p.fill(rgba(mix(c, (0.6, 0.3, 0.4), 0.3), 0.8));
+            }
         }
         p.taper(
             &[(cx - 3.0, base - 10.0), (cx - 4.5, base - 2.5)],
@@ -1214,11 +1340,24 @@ pub fn octopus(pose: &str, look: i32, scheme: usize) -> Painter {
         (cx + 11.0, base - 10.0),
         (cx, base - 7.5),
     ];
-    shape(&mut p, &head, rgba(c, 1.0), shade(c), Some(0.8));
+    soft_shape(&mut p, &head, rgba(c, 1.0), shade(c), Some(0.8));
     for (x, y, r) in [(-8.0f32, 7.5f32, 2.2f32), (-3.0, 5.5, 1.3), (8.5, 9.0, 1.7)] {
         p.ellipse(cx + x, top + y - 2.0, r * 1.1, r * 0.85);
     }
     p.fill(rgba(pale, 0.95));
+    p.blob(&head);
+    p.clip();
+    for (x, y, r) in [
+        (-12.0f32, 14.0f32, 0.8f32),
+        (10.0, 4.0, 0.7),
+        (12.5, 15.0, 0.9),
+        (-5.0, 2.0, 0.6),
+        (4.0, 3.5, 0.55),
+    ] {
+        p.circle(cx + x, top + y, r);
+        p.fill(rgba(deep, 0.6));
+    }
+    p.unclip();
     let ey = base - 19.0;
     let lx = look as f32 * 2.4;
     match pose {
@@ -1228,32 +1367,39 @@ pub fn octopus(pose: &str, look: i32, scheme: usize) -> Painter {
             p.cat_mouth(cx + lx, ey + 3.6, 1.5, DARK);
         }
         "puff" => {
-            p.eye(cx - 6.5, ey, 3.2);
-            p.eye(cx + 6.5, ey, 3.2);
+            p.eye_c(cx - 6.5, ey, 3.2, (0.6, 0.35, 0.45, 1.0));
+            p.eye_c(cx + 6.5, ey, 3.2, (0.6, 0.35, 0.45, 1.0));
             p.ellipse(cx, ey + 6.0, 2.0, 2.5);
             p.fill((0.45, 0.16, 0.3, 1.0));
         }
         _ => {
-            p.eye(cx - 6.5 + lx, ey, 2.6);
-            p.eye(cx + 6.5 + lx, ey, 2.6);
+            p.eye_c(cx - 6.5 + lx, ey, 2.6, (0.6, 0.35, 0.45, 1.0));
+            p.eye_c(cx + 6.5 + lx, ey, 2.6, (0.6, 0.35, 0.45, 1.0));
             p.cat_mouth(cx + lx, ey + 3.6, 1.5, DARK);
         }
     }
     p.blush(cx - 11.5 + lx, ey + 4.5, 2.2);
     p.blush(cx + 11.5 + lx, ey + 4.5, 2.2);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
 /// A seahorse holding on with its tail (anchor: bottom middle).
 pub fn seahorse(happy: bool, scheme: usize) -> Painter {
     let (w, h) = (HORSE_W, HORSE_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let c = [(1.0, 0.8, 0.38), (1.0, 0.62, 0.72), (0.56, 0.84, 0.74)][scheme % HORSE_SCHEMES];
     let fin = mix(c, (1.0, 1.0, 1.0), 0.5);
     // back fin
     let back: Vec<Pt> = vec![(8.0, 17.0), (2.0, 19.0), (2.5, 24.5), (8.0, 26.0)];
-    shape(&mut p, &back, rgba(fin, 1.0), shade(c), None);
+    soft_shape(&mut p, &back, rgba(fin, 1.0), shade(c), None);
+    for k in 0..4 {
+        let y = 18.0 + k as f32 * 2.3;
+        p.move_to(7.8, y + 0.4);
+        p.line_to(2.6, y + 0.6 - (k as f32 - 1.5) * 0.5);
+    }
+    p.stroke(rgba(mix(c, (0.5, 0.3, 0.3), 0.3), 0.5), 0.3, true);
     // curly tail
     p.taper(
         &[
@@ -1276,33 +1422,47 @@ pub fn seahorse(happy: bool, scheme: usize) -> Painter {
         (17.0, 23.0),
         (15.5, 15.0),
     ];
-    shape(&mut p, &body, rgba(c, 1.0), shade(c), None);
+    // little knobbly ridges down its back
+    for k in 0..5 {
+        let y = 15.0 + k as f32 * 3.0;
+        let x = 8.2 - (k as f32 - 2.0).abs() * 0.4 - if k == 2 { 1.0 } else { 0.0 };
+        p.tuft(x, y, PI + 0.3, 1.5, 1.6, 0.0, rgba(c, 1.0));
+    }
+    soft_shape(&mut p, &body, rgba(c, 1.0), shade(c), None);
     for y in [19.0f32, 22.5, 26.0] {
         p.spline(&[(11.5, y), (15.6, y - 0.8)]);
     }
     p.stroke(rgba(mix(c, (1.0, 1.0, 0.95), 0.7), 0.95), 1.1, true);
+    // tail rings
+    for (x, y) in [(10.0f32, 30.5f32), (10.4, 34.0), (12.6, 36.6)] {
+        p.circle(x, y, 1.0);
+        p.fill(rgba(mix(c, (1.0, 1.0, 0.95), 0.6), 0.8));
+    }
     // snout, head and crest
     p.taper(&[(16.0, 11.0), (23.5, 12.8)], 5.2, 4.0, rgba(c, 1.0));
+    p.ellipse(23.4, 12.8, 1.2, 1.8);
+    p.fill(rgba(mix(c, (0.5, 0.3, 0.3), 0.3), 1.0));
     for (x, y) in [(7.0f32, 4.2f32), (10.5, 2.4), (14.0, 2.8)] {
         p.circle(x, y, 2.0);
     }
     p.fill(rgba(fin, 1.0));
     let head = lumpy(11.5, 9.8, 7.4, 6.9, 14, 0.02, 4);
-    shape(&mut p, &head, rgba(c, 1.0), shade(c), None);
+    soft_shape(&mut p, &head, rgba(c, 1.0), shade(c), None);
     if happy {
         p.eye_closed(13.0, 9.0, 2.5, DARK);
     } else {
-        p.eye(13.0, 9.0, 2.2);
+        p.eye_c(13.0, 9.0, 2.2, (0.5, 0.35, 0.25, 1.0));
     }
     p.blush(11.6, 13.2, if happy { 2.8 } else { 1.7 });
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
 /// The sea turtle: "swim1"/"swim2" or "happy" (being petted).
 pub fn turtle(pose: &str) -> Painter {
     let (w, h) = (TURTLE_W, TURTLE_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let skin = (0.6, 0.86, 0.66);
     let shell = (0.35, 0.68, 0.6);
     let up = pose == "swim2";
@@ -1321,7 +1481,25 @@ pub fn turtle(pose: &str) -> Painter {
     p.taper(far, 9.0, 4.0, rgba(mix(skin, (0.3, 0.5, 0.6), 0.3), 1.0));
     // head
     let head = lumpy(60.0, 23.0, 11.0, 10.4, 18, 0.015, 8);
-    shape(&mut p, &head, rgba(skin, 1.0), shade(skin), Some(0.8));
+    soft_shape(&mut p, &head, rgba(skin, 1.0), shade(skin), Some(0.8));
+    // head scales
+    p.blob(&head);
+    p.clip();
+    for (x, y, r) in [
+        (56.0f32, 15.0f32, 2.6f32),
+        (61.0, 13.5, 2.4),
+        (66.0, 15.5, 2.2),
+        (53.0, 20.0, 2.0),
+    ] {
+        p.new_sub();
+        for i in 0..6 {
+            let a = i as f32 / 6.0 * TAU;
+            p.line_to(x + a.cos() * r, y + a.sin() * r * 0.8);
+        }
+        p.close();
+        p.stroke(rgba(mix(skin, (0.2, 0.4, 0.3), 0.4), 0.6), 0.4, true);
+    }
+    p.unclip();
     // shell
     let dome: Vec<Pt> = vec![
         (10.0, 29.0),
@@ -1333,7 +1511,7 @@ pub fn turtle(pose: &str) -> Painter {
         (40.0, 36.0),
         (20.0, 35.5),
     ];
-    shape(&mut p, &dome, rgba(shell, 1.0), shade(shell), Some(0.9));
+    soft_shape(&mut p, &dome, rgba(shell, 1.0), shade(shell), Some(0.9));
     for (x, y, r) in [
         (30.0f32, 19.0f32, 6.2f32),
         (18.5, 23.5, 4.2),
@@ -1348,7 +1526,23 @@ pub fn turtle(pose: &str) -> Painter {
             .collect();
         p.blob(&hex);
         p.fill((0.62, 0.88, 0.68, 0.9));
+        p.blob(&hex);
+        p.stroke(rgba(mix(shell, (0.1, 0.25, 0.25), 0.5), 0.7), 0.6, true);
+        p.ellipse(x - r * 0.25, y - r * 0.25, r * 0.4, r * 0.25);
+        p.fill((1.0, 1.0, 1.0, 0.35));
     }
+    // marginal plates round the rim
+    p.blob(&dome);
+    p.clip();
+    p.spline(&[(11.0, 29.5), (20.0, 33.5), (40.0, 34.0), (50.0, 29.5)]);
+    p.stroke(rgba(mix(shell, (1.0, 1.0, 0.9), 0.35), 0.8), 2.4, true);
+    for k in 0..8 {
+        let x = 14.0 + k as f32 * 4.6;
+        p.move_to(x, 31.0);
+        p.line_to(x + 0.3, 36.0);
+    }
+    p.stroke(rgba(mix(shell, (0.1, 0.25, 0.25), 0.5), 0.5), 0.45, true);
+    p.unclip();
     // near front flipper
     let near: &[Pt] = if up {
         &[(42.0, 33.0), (34.0, 40.0), (24.0, 42.0)]
@@ -1356,25 +1550,31 @@ pub fn turtle(pose: &str) -> Painter {
         &[(42.0, 33.0), (38.0, 43.0), (29.0, 48.0)]
     };
     p.taper(near, 10.5, 5.0, rgba(skin, 1.0));
+    // flipper scales and a claw
+    for (i, &(x, y)) in near.iter().enumerate().skip(1) {
+        p.circle(x + 1.0, y - 1.5, 1.4 - i as f32 * 0.3);
+        p.stroke(rgba(mix(skin, (0.2, 0.4, 0.3), 0.4), 0.6), 0.4, true);
+    }
     if pose == "happy" {
         p.eye_closed(58.5, 21.5, 2.7, DARK);
         p.eye_closed(67.0, 21.5, 2.2, DARK);
         p.open_mouth(63.0, 25.0, 2.0);
     } else {
-        p.eye(58.5, 21.5, 2.5);
-        p.eye(66.8, 21.5, 2.1);
+        p.eye_c(58.5, 21.5, 2.5, (0.4, 0.35, 0.2, 1.0));
+        p.eye_c(66.8, 21.5, 2.1, (0.4, 0.35, 0.2, 1.0));
         p.cat_mouth(63.0, 25.0, 1.4, DARK);
     }
     p.blush(54.0, 26.5, 2.4);
     p.blush(69.0, 26.0, 1.5);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
 /// The manta ray seen from below as it glides by; `beat` 0..2 moves its wings.
 pub fn manta(beat: usize) -> Painter {
     let (w, h) = (MANTA_W, MANTA_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_REEF) as u32, (h * S_REEF) as u32);
+    p.scale(S_REEF, S_REEF);
     let c = (0.4, 0.5, 0.88);
     let cy = h / 2.0;
     let d = [-12.0f32, 0.0, 12.0][beat.min(2)];
@@ -1438,8 +1638,8 @@ pub fn manta(beat: usize) -> Painter {
         }
     }
     p.stroke((0.5, 0.58, 0.9, 0.9), 1.1, true);
-    p.eye(94.5, cy - 4.6, 1.7);
-    p.eye(94.5, cy + 4.6, 1.7);
+    p.eye_c(94.5, cy - 4.6, 1.7, (0.35, 0.4, 0.75, 1.0));
+    p.eye_c(94.5, cy + 4.6, 1.7, (0.35, 0.4, 0.75, 1.0));
     p.spline(&[(98.0, cy - 2.5), (99.4, cy), (98.0, cy + 2.5)]);
     p.stroke(DARK, 1.0, true);
     for (x, y) in [
@@ -1451,6 +1651,6 @@ pub fn manta(beat: usize) -> Painter {
         p.ellipse(x, cy + y * reach, 2.6, 1.6);
     }
     p.fill((0.75, 0.83, 1.0, 0.7));
-    p.ink(INK * 1.1);
+    p.ink(INK_SOFT * 1.1);
     p
 }

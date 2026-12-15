@@ -244,7 +244,14 @@ pub fn step(w: &mut World, now: f64, dt: f32) -> Vec<(f32, f32, f32)> {
     spilled
 }
 
-pub fn emit(w: &World, sp_: &mut Sprites, f: &mut Frame, now: f64) {
+/// The plow wears its winter finery (roof snow, fairy lights, a wreath)
+/// only in the snow season.
+pub fn festive(mode: crate::config::ModeKind) -> bool {
+    mode == crate::config::ModeKind::Snow
+}
+
+/// `festive`: the winter plow, with snow on its roof, fairy lights and a wreath.
+pub fn emit(w: &World, sp_: &mut Sprites, f: &mut Frame, now: f64, festive: bool) {
     for d in &w.dozers {
         let (left, base) = match &d.on {
             None => (0.0, w.h),
@@ -271,7 +278,9 @@ pub fn emit(w: &World, sp_: &mut Sprites, f: &mut Frame, now: f64) {
         } else {
             0
         };
-        let reg = sp_.get(&format!("dozer:{frame}"), || sp::bulldozer(frame));
+        let reg = sp_.get(&format!("dozer:{frame}:{festive}"), || {
+            sp::bulldozer(frame, festive)
+        });
         let (dw, dh) = (reg.w * d.scale, reg.h * d.scale);
         let bx = left + d.x;
         let bob = if moving {

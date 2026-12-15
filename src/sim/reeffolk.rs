@@ -15,10 +15,15 @@ use std::f32::consts::TAU;
 
 const WORD: (f32, f32, f32) = (1.0, 0.99, 0.95);
 // the swimmers' (x, y) is their middle; everyone else's is their feet
-pub(super) const WHALE_EXT: [f32; 4] = [-66.0, -32.0, 142.0, 66.0];
-pub(super) const TURTLE_EXT: [f32; 4] = [-34.0, -22.0, 68.0, 44.0];
-const JELLY_EXT: [f32; 4] = [-21.0, -58.0, 42.0, 48.0];
-const OCTO_EXT: [f32; 4] = [-rs::OCTO_W / 2.0, -rs::OCTO_H, rs::OCTO_W, rs::OCTO_H];
+const fn scaled(e: [f32; 4]) -> [f32; 4] {
+    let k = rs::S_REEF;
+    [e[0] * k, e[1] * k, e[2] * k, e[3] * k]
+}
+pub(crate) const WHALE_EXT: [f32; 4] = scaled([-66.0, -32.0, 142.0, 66.0]);
+pub(crate) const TURTLE_EXT: [f32; 4] = scaled([-34.0, -22.0, 68.0, 44.0]);
+pub(crate) const JELLY_EXT: [f32; 4] = scaled([-21.0, -58.0, 42.0, 48.0]);
+pub(crate) const OCTO_EXT: [f32; 4] =
+    scaled([-rs::OCTO_W / 2.0, -rs::OCTO_H, rs::OCTO_W, rs::OCTO_H]);
 /// A fast cursor scatters fish this close to it.
 const SCATTER: f32 = 190.0;
 /// One beat of a jellyfish's bell, in seconds.
@@ -152,7 +157,7 @@ impl ReefSim {
             Some(m) => {
                 m.x += m.dir * 66.0 * dt;
                 m.y += (t * 0.4 + m.phase).sin() * 9.0 * dt;
-                if m.x < -rs::MANTA_W || m.x > w.w + rs::MANTA_W {
+                if m.x < -(rs::MANTA_W * rs::S_REEF) || m.x > w.w + (rs::MANTA_W * rs::S_REEF) {
                     self.manta = None;
                     self.next_manta = now + w.rng.range(90.0, 200.0) as f64;
                 }
@@ -161,9 +166,9 @@ impl ReefSim {
                 let dir = w.rng.sign();
                 self.manta = Some(Manta {
                     x: if dir > 0.0 {
-                        -rs::MANTA_W * 0.9
+                        -(rs::MANTA_W * rs::S_REEF) * 0.9
                     } else {
-                        w.w + rs::MANTA_W * 0.9
+                        w.w + (rs::MANTA_W * rs::S_REEF) * 0.9
                     },
                     y: w.rng.range(0.15, 0.7) * w.h,
                     dir,
@@ -196,7 +201,7 @@ impl ReefSim {
             match &mut kind {
                 Kind::Whale(s) => {
                     let singing = now < s.joy_until;
-                    update_swimmer(&mut b, s, w, now, dt, rs::WHALE_W, 12.0);
+                    update_swimmer(&mut b, s, w, now, dt, rs::WHALE_W * rs::S_REEF, 12.0);
                     if singing && w.rng.chance(dt * 3.2) {
                         floats.push((Bit::Note, b.x + s.dir * 58.0, b.y - 26.0));
                     }
@@ -208,8 +213,8 @@ impl ReefSim {
                 Kind::Turtle(s) => {
                     s.petted = !b.dragging
                         && w.cursor_rest.is_some_and(|c| {
-                            (c.0 - b.x).abs() < rs::TURTLE_W / 2.0 + 8.0
-                                && (c.1 - b.y).abs() < rs::TURTLE_H / 2.0 + 8.0
+                            (c.0 - b.x).abs() < rs::TURTLE_W * rs::S_REEF / 2.0 + 8.0
+                                && (c.1 - b.y).abs() < rs::TURTLE_H * rs::S_REEF / 2.0 + 8.0
                         });
                     if s.petted {
                         s.joy_until = now + 0.6;
@@ -218,7 +223,7 @@ impl ReefSim {
                         s.next_puff = now + 0.7;
                         floats.push((Bit::Heart, b.x + s.dir * 24.0, b.y - 24.0));
                     }
-                    update_swimmer(&mut b, s, w, now, dt, rs::TURTLE_W, 16.0);
+                    update_swimmer(&mut b, s, w, now, dt, rs::TURTLE_W * rs::S_REEF, 16.0);
                 }
                 Kind::Jelly(j) => update_jelly(&mut b, j, w, t, dt),
                 Kind::Octopus(o) => update_owl(&mut b, &mut o.perch, w, now, dt, 0.2),
@@ -454,7 +459,7 @@ impl ReefSim {
                     f.front.push(Inst::pivot(
                         &reg,
                         b.x,
-                        b.y - 34.0,
+                        b.y - 34.0 * rs::S_REEF,
                         -jw / 2.0,
                         -jh * 0.43,
                         jw,
@@ -498,9 +503,9 @@ impl ReefSim {
                         0.0,
                     ));
                     if startled {
-                        words.push(("puff!", b.x, b.y - rs::OCTO_H - 18.0));
+                        words.push(("puff!", b.x, b.y - rs::OCTO_H * rs::S_REEF - 18.0));
                     } else if now < p.hoo_until {
-                        words.push(("blub", b.x, b.y - rs::OCTO_H - 18.0));
+                        words.push(("blub", b.x, b.y - rs::OCTO_H * rs::S_REEF - 18.0));
                     }
                 }
                 _ => {}

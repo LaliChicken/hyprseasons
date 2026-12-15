@@ -15,6 +15,10 @@ pub mod text;
 use painter::Painter;
 use std::collections::HashMap;
 
+/// Every critter is painted this much bigger than its original design, so
+/// fur, feathers and toes have room to show.
+pub const CRITTER_SCALE: f32 = 1.25;
+
 pub const ATLAS_W: u32 = 4096;
 pub const ATLAS_H: u32 = 2048;
 const PAD: u32 = 2;
@@ -139,7 +143,8 @@ impl Sprites {
         if let Some(r) = self.map.get(key) {
             return *r;
         }
-        let p = paint();
+        let mut p = paint();
+        p.finish();
         let r = match self.pack(&p) {
             Some(r) => r,
             None => {

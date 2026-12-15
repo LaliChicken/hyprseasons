@@ -352,8 +352,10 @@ fn rows() -> Vec<(&'static str, Vec<(String, Painter)>)> {
     out.push((
         "bulldozer",
         vec![
-            ("dozer".into(), super::dozer::bulldozer(0)),
-            ("dozer 2".into(), super::dozer::bulldozer(1)),
+            ("plow".into(), super::dozer::bulldozer(0, false)),
+            ("plow 2".into(), super::dozer::bulldozer(1, false)),
+            ("winter plow".into(), super::dozer::bulldozer(0, true)),
+            ("winter plow 2".into(), super::dozer::bulldozer(1, true)),
             ("puff".into(), super::dozer::puff()),
         ],
     ));
@@ -370,6 +372,11 @@ pub fn render(path: &std::path::Path) -> anyhow::Result<()> {
     super::painter::set_preview_scale(k);
     let mut rows = rows();
     super::painter::set_preview_scale(1.0);
+    for (_, items) in rows.iter_mut() {
+        for (_, p) in items.iter_mut() {
+            p.finish();
+        }
+    }
     if let Ok(f) = std::env::var("HYPRSEASONS_SHEET_ROWS") {
         let words: Vec<&str> = f.split(',').collect();
         rows.retain(|(t, _)| words.iter().any(|w| t.contains(w)));

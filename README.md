@@ -281,7 +281,7 @@ apply`.
 | `hyprseasons set <KEY> <VALUE>` | change one setting of the current season live, e.g. `set density 2` |
 | `hyprseasons reset [KEY]` | undo the menu's changes for the current season (or one setting) |
 | `hyprseasons get` | the current season's live settings, as JSON |
-| `hyprseasons bulldoze` | send bulldozers to clear every pile: little ones along the window tops, then a big one along the bottom (nothing to clear at night) |
+| `hyprseasons bulldoze` | send red snowplows to clear every pile: little ones along the window tops, then a big one along the bottom (dressed up for winter in the snow season; nothing to clear at night or on the reef) |
 
 Bind them in Hyprland, for example (Lua config):
 

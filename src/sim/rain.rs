@@ -359,9 +359,10 @@ impl RainSim {
                 blink_until: 0.0,
                 next_blink: now + w.rng.range(1.0, 5.0) as f64,
             };
-            let id = w.add_body(x, y, vec![13.0], Kind::Frog(frog));
+            let k = sp::S_FROG;
+            let id = w.add_body(x, y, vec![13.0 * k], Kind::Frog(frog));
             let i = w.body_index(id).unwrap();
-            w.bodies[i].extent = Some([-17.0, -27.0, 34.0, 29.0]);
+            w.bodies[i].extent = Some([-17.0 * k, -27.0 * k, 34.0 * k, 29.0 * k]);
         }
         if cfg.duck {
             let duck = Duck {
@@ -369,9 +370,10 @@ impl RainSim {
                 next_turn: now + w.rng.range(8.0, 20.0) as f64,
             };
             let x = w.rng.range(80.0, w.w - 80.0);
-            let id = w.add_body(x, w.h, vec![14.0], Kind::Duck(duck));
+            let k = sp::S_DUCK;
+            let id = w.add_body(x, w.h, vec![14.0 * k], Kind::Duck(duck));
             let i = w.body_index(id).unwrap();
-            w.bodies[i].extent = Some([-21.0, -30.0, 42.0, 32.0]);
+            w.bodies[i].extent = Some([-21.0 * k, -30.0 * k, 42.0 * k, 32.0 * k]);
             w.bodies[i].support = Some(Support::Ground);
         }
     }
@@ -518,8 +520,11 @@ impl RainSim {
                     let reg = sp_.get(&format!("frog:{state}:{facing}"), || {
                         sp::frog(state, facing)
                     });
-                    f.front
-                        .push(Inst::natural(&reg, b.x - 17.0, b.y - 27.0 + 1.0));
+                    f.front.push(Inst::natural(
+                        &reg,
+                        b.x - reg.w / 2.0,
+                        b.y - 26.0 * sp::S_FROG,
+                    ));
                 }
                 Kind::Duck(d) => {
                     let dir = d.dir;
@@ -535,11 +540,11 @@ impl RainSim {
                     f.front.push(Inst::pivot(
                         &reg,
                         b.x,
-                        b.y + 4.0 + bob,
-                        -21.0,
-                        -30.0,
-                        42.0,
-                        32.0,
+                        b.y + 4.0 * sp::S_DUCK + bob,
+                        -21.0 * sp::S_DUCK,
+                        -30.0 * sp::S_DUCK,
+                        reg.w,
+                        reg.h,
                         tilt * PI / 180.0,
                     ));
                 }

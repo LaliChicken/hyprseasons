@@ -3,8 +3,9 @@
 //! folk (crabs, a hermit crab, a seagull, turtle hatchlings, a sea otter and a
 //! seal pup). Everything faces right; `facing < 0` mirrors it.
 
-use super::painter::INK;
-use super::painter::{Painter, Pt, Rgba, bbox, darker, linear, lumpy};
+use super::CRITTER_SCALE;
+use super::painter::{INK, INK_SOFT};
+use super::painter::{Painter, Pt, Rgba, bbox, darker, lighter, linear, lumpy};
 use std::f32::consts::{PI, TAU};
 
 /// The sand tile: its bottom sits on the screen's bottom edge.
@@ -13,6 +14,8 @@ pub const SAND_H: f32 = 38.0;
 pub const SWASH_W: f32 = 128.0;
 pub const SWASH_H: f32 = 48.0;
 pub const FOAM_H: f32 = 12.0;
+/// Beach critters are drawn this much bigger than their designs.
+pub const S_BEACH: f32 = CRITTER_SCALE;
 pub const GULL_W: f32 = 42.0;
 pub const GULL_H: f32 = 40.0;
 pub const CRAB_W: f32 = 38.0;
@@ -46,6 +49,18 @@ fn shape(p: &mut Painter, pts: &[Pt], base: Rgba, shadow: Rgba, line: Option<f32
         base,
         shadow,
         line.map(|w| (darker(base, 0.55), w)),
+        bb,
+    );
+}
+
+/// Like `shape`, with the soft critter shading.
+fn soft_shape(p: &mut Painter, pts: &[Pt], base: Rgba, shadow: Rgba, line: Option<f32>) {
+    let bb = bbox(pts);
+    p.soft_shaded(
+        &|p: &mut Painter| p.blob(pts),
+        base,
+        shadow,
+        line.map(|w| (darker(base, 0.55), w * 0.6)),
         bb,
     );
 }
@@ -659,7 +674,7 @@ fn claw(p: &mut Painter, x: f32, y: f32, dir: f32, open: bool, c: Rgba) {
         (x + dir * 6.0, y + 0.5),
         (x + dir * 2.0, y + 4.0),
     ];
-    shape(p, &jaw, c, darker(c, 0.6), Some(0.6));
+    soft_shape(p, &jaw, c, darker(c, 0.6), Some(0.6));
     let a: f32 = if open { 0.7 } else { 0.25 };
     let (tx, ty) = (x + dir * 1.5, y - 2.5);
     let top: Vec<Pt> = vec![
@@ -668,14 +683,30 @@ fn claw(p: &mut Painter, x: f32, y: f32, dir: f32, open: bool, c: Rgba) {
         (tx + dir * 6.0, ty - 3.5 * a - 0.5),
         (tx + dir * 4.0, ty + 0.5),
     ];
-    shape(p, &top, c, darker(c, 0.6), Some(0.6));
+    soft_shape(p, &top, c, darker(c, 0.6), Some(0.6));
+    // little teeth along the jaws and a glossy shine
+    for k in 0..3 {
+        let x0 = x + dir * (2.2 + k as f32 * 1.2);
+        p.circle(x0, y - 2.4, 0.35);
+        p.fill(lighter(c, 0.6));
+    }
+    p.soft(x + dir * 2.0, y + 0.8, 1.6, 0.8, (1.0, 1.0, 1.0, 0.5));
+}
+
+/// A jointed crab leg: a thicker upper segment, a knee, and a pointed tip.
+fn crab_leg(p: &mut Painter, root: Pt, knee: Pt, foot: Pt, w: f32, c: Rgba) {
+    p.taper(&[root, knee], w, w * 0.85, c);
+    p.taper(&[knee, foot], w * 0.8, w * 0.25, darker(c, 0.92));
+    p.circle(knee.0, knee.1, w * 0.45);
+    p.fill(lighter(c, 0.2));
 }
 
 /// A chibi crab seen from the front. pose: "walk1", "walk2", "rest",
 /// "wave1", "wave2", "up" (claws up, running), "snap", "poke".
 pub fn crab(pose: &str, scheme: usize) -> Painter {
     let (w, h) = (CRAB_W, CRAB_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_BEACH) as u32, (h * S_BEACH) as u32);
+    p.scale(S_BEACH, S_BEACH);
     let c = CRABS[scheme % CRAB_SCHEMES];
     let sh = darker(c, 0.6);
     let cx = w / 2.0;
@@ -690,8 +721,7 @@ pub fn crab(pose: &str, scheme: usize) -> Painter {
             let root = (cx + dir * (5.0 + kk * 2.0), by + 2.0);
             let knee = (cx + dir * (10.0 + kk * 2.5), by - 1.0 + kk * 0.8);
             let foot = (cx + dir * (12.0 + kk * 2.8) + s, base);
-            p.spline(&[root, knee, foot]);
-            p.stroke(darker(c, 0.85), 1.6, true);
+            crab_leg(&mut p, root, knee, foot, 1.9, darker(c, 0.85));
         }
     }
     // arms and claws
@@ -721,18 +751,42 @@ pub fn crab(pose: &str, scheme: usize) -> Painter {
     }
     // body: a round shell
     let body = lumpy(cx, by, 10.5, 6.5, 16, 0.02, 41);
-    shape(&mut p, &body, c, sh, Some(0.8));
+    soft_shape(&mut p, &body, c, sh, Some(0.8));
+    // bumpy shell: pale freckles and a scalloped rim
+    p.blob(&body);
+    p.clip();
+    for (dx, dy, r) in [
+        (-5.5f32, -3.0f32, 0.9f32),
+        (-2.5, -4.5, 0.7),
+        (2.8, -4.6, 0.75),
+        (6.0, -2.6, 0.85),
+        (0.2, -5.4, 0.55),
+        (-7.8, 0.2, 0.6),
+        (8.0, 0.4, 0.6),
+    ] {
+        p.circle(cx + dx, by + dy, r);
+        p.fill(lighter(c, 0.45));
+    }
+    let rim: Vec<Pt> = (0..7)
+        .map(|i| (cx - 7.5 + i as f32 * 2.5, by + 4.2))
+        .collect();
+    p.scallops(&rim, 1.2, darker(c, 0.75), 0.45);
+    p.unclip();
     // eye stalks
     for dir in [-1.0f32, 1.0] {
         let (ex, ey) = (cx + dir * 4.0, by - 10.5);
-        p.spline(&[(cx + dir * 3.0, by - 5.0), (ex, ey + 2.0)]);
-        p.stroke(darker(c, 0.85), 1.6, true);
+        p.taper(
+            &[(cx + dir * 3.0, by - 5.0), (ex, ey + 2.0)],
+            1.8,
+            1.3,
+            darker(c, 0.85),
+        );
         p.circle(ex, ey, 3.2);
         p.fill((1.0, 1.0, 1.0, 1.0));
         if pose == "snap" {
             p.eye_closed(ex, ey + 0.3, 1.8, (0.2, 0.1, 0.1, 1.0));
         } else {
-            p.eye(ex + dir * 0.3, ey + 0.3, 2.0);
+            p.eye_c(ex + dir * 0.3, ey + 0.3, 2.0, (0.45, 0.2, 0.25, 1.0));
         }
     }
     // face
@@ -745,7 +799,7 @@ pub fn crab(pose: &str, scheme: usize) -> Painter {
     }
     p.blush(cx - 6.5, by + 1.0, 1.7);
     p.blush(cx + 6.5, by + 1.0, 1.7);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -758,7 +812,8 @@ const HERMIT: Rgba = (0.98, 0.56, 0.42, 1.0);
 /// pose: "walk1", "walk2", "rest", "hide", "peek".
 pub fn hermit(pose: &str, facing: f32) -> Painter {
     let (w, h) = (HERMIT_W, HERMIT_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_BEACH) as u32, (h * S_BEACH) as u32);
+    p.scale(S_BEACH, S_BEACH);
     if facing < 0.0 {
         p.flip_x(w);
     }
@@ -770,12 +825,14 @@ pub fn hermit(pose: &str, facing: f32) -> Painter {
         let step = if pose == "walk2" { 1.5 } else { -1.5 };
         for (k, x) in [19.0f32, 22.0, 25.0].iter().enumerate() {
             let s = if k % 2 == 0 { step } else { -step };
-            p.spline(&[
+            crab_leg(
+                &mut p,
                 (x - 2.0, base - 6.0),
                 (x + 1.0, base - 4.0),
                 (x + 1.5 + s, base),
-            ]);
-            p.stroke(darker(HERMIT, 0.85), 1.5, true);
+                1.7,
+                darker(HERMIT, 0.85),
+            );
         }
         let body: Vec<Pt> = vec![
             (18.0, base - 10.0),
@@ -784,7 +841,7 @@ pub fn hermit(pose: &str, facing: f32) -> Painter {
             (22.0, base - 4.0),
             (17.0, base - 5.0),
         ];
-        shape(&mut p, &body, HERMIT, darker(HERMIT, 0.6), Some(0.6));
+        soft_shape(&mut p, &body, HERMIT, darker(HERMIT, 0.6), Some(0.6));
         claw(&mut p, 27.0, base - 6.5, 1.0, false, HERMIT);
     }
     // the spiral shell
@@ -797,7 +854,27 @@ pub fn hermit(pose: &str, facing: f32) -> Painter {
         (sx + 9.0, base - 6.0),
         (sx + 4.0, base - 1.0),
     ];
-    shape(&mut p, &shell, SHELL, SHELL_SHADOW, Some(0.8));
+    soft_shape(&mut p, &shell, SHELL, SHELL_SHADOW, Some(0.8));
+    // ridges and zigzag stripes following the whorl
+    p.blob(&shell);
+    p.clip();
+    for k in 0..6 {
+        let a = -2.6 + k as f32 * 0.55;
+        p.spline(&[
+            (sx + a.cos() * 3.0, sy + a.sin() * 3.0),
+            (sx + (a + 0.25).cos() * 7.0, sy + (a + 0.25).sin() * 7.0),
+            (sx + (a + 0.45).cos() * 13.0, sy + (a + 0.45).sin() * 13.0),
+        ]);
+    }
+    p.stroke((0.85, 0.58, 0.56, 0.6), 0.55, true);
+    for k in 0..5 {
+        let x = sx - 8.0 + k as f32 * 3.4;
+        p.move_to(x, base - 3.0);
+        p.line_to(x + 1.2, base - 5.0);
+        p.line_to(x + 2.4, base - 3.0);
+    }
+    p.stroke((0.92, 0.55, 0.5, 0.55), 0.6, true);
+    p.unclip();
     p.spline(&[
         (sx + 4.0, sy + 6.0),
         (sx + 6.5, sy - 2.0),
@@ -814,7 +891,18 @@ pub fn hermit(pose: &str, facing: f32) -> Painter {
     }
     // the shell's mouth
     p.ellipse(sx + 7.0, base - 5.0, 3.0, 4.5);
-    p.fill((0.45, 0.25, 0.28, 1.0));
+    p.fill_shader(linear(
+        sx + 4.0,
+        0.0,
+        sx + 10.0,
+        0.0,
+        &[
+            (0.0, (0.3, 0.14, 0.18, 1.0)),
+            (1.0, (0.85, 0.55, 0.55, 1.0)),
+        ],
+    ));
+    p.ellipse(sx + 7.0, base - 5.0, 3.0, 4.5);
+    p.stroke((1.0, 0.92, 0.88, 0.9), 0.7, true);
     if out || pose == "peek" {
         let peek = pose == "peek";
         for k in [0.0f32, 1.0] {
@@ -828,14 +916,13 @@ pub fn hermit(pose: &str, facing: f32) -> Painter {
             } else {
                 (21.0 + k * 2.5, base - 10.0)
             };
-            p.spline(&[root, (ex, ey + 1.5)]);
-            p.stroke(darker(HERMIT, 0.85), 1.2, true);
+            p.taper(&[root, (ex, ey + 1.5)], 1.4, 1.0, darker(HERMIT, 0.85));
             p.circle(ex, ey, 2.2);
             p.fill((1.0, 1.0, 1.0, 1.0));
-            p.eye(ex + 0.3, ey + 0.2, 1.4);
+            p.eye_c(ex + 0.3, ey + 0.2, 1.4, (0.45, 0.2, 0.25, 1.0));
         }
     }
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -849,7 +936,8 @@ const BEAK: Rgba = (1.0, 0.8, 0.25, 1.0);
 /// pose: "perch", "blink", "squawk", "fly1", "fly2"; look -1/0/1 turns the head.
 pub fn gull(pose: &str, look: i32) -> Painter {
     let (w, h) = (GULL_W, GULL_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_BEACH) as u32, (h * S_BEACH) as u32);
+    p.scale(S_BEACH, S_BEACH);
     let cx = w / 2.0;
     let base = h - 1.5;
     let fly = pose.starts_with("fly");
@@ -864,13 +952,34 @@ pub fn gull(pose: &str, look: i32) -> Painter {
                 (cx + dir * 15.0, tip_y + 4.0),
                 (cx + dir * 6.0, base - 11.0),
             ];
-            shape(&mut p, &wing, GULL_WING, GULL_SHADOW, Some(0.7));
-            p.blob(&[
-                (cx + dir * 20.0, tip_y),
-                (cx + dir * 15.0, tip_y + 4.0),
-                (cx + dir * 17.0, tip_y - 0.5),
-            ]);
-            p.fill((0.25, 0.27, 0.32, 1.0));
+            soft_shape(&mut p, &wing, GULL_WING, GULL_SHADOW, Some(0.7));
+            p.blob(&wing);
+            p.clip();
+            // dark primaries with a white mirror spot, and covert rows
+            let root = (cx + dir * 6.0, base - 15.0);
+            for k in 0..3 {
+                let t = (cx + dir * (20.0 - k as f32 * 2.0), tip_y + k as f32 * 1.6);
+                p.taper(
+                    &[((root.0 + t.0) * 0.5 + dir * 3.0, (root.1 + t.1) * 0.5), t],
+                    2.6,
+                    0.8,
+                    (0.25, 0.27, 0.32, 1.0),
+                );
+            }
+            p.circle(cx + dir * 17.5, tip_y + 1.2, 0.7);
+            p.fill((1.0, 1.0, 1.0, 0.9));
+            let mid = (tip_y + base - 18.0) / 2.0;
+            p.scallops(
+                &[
+                    (cx + dir * 7.0, base - 15.0),
+                    (cx + dir * 9.5, mid + 3.0),
+                    (cx + dir * 12.0, mid),
+                ],
+                1.3,
+                (0.9, 0.93, 0.97, 0.7),
+                0.45,
+            );
+            p.unclip();
         }
     }
     // body
@@ -883,7 +992,17 @@ pub fn gull(pose: &str, look: i32) -> Painter {
         (cx - 5.0, base - 2.5),
         (cx - 11.0, base - 7.0),
     ];
-    shape(&mut p, &body, GULL, GULL_SHADOW, Some(0.8));
+    soft_shape(&mut p, &body, GULL, GULL_SHADOW, Some(0.8));
+    p.blob(&body);
+    p.clip();
+    for row in 0..3 {
+        let y = base - 14.0 + row as f32 * 3.4;
+        let pts: Vec<Pt> = (0..4)
+            .map(|i| (cx - 4.5 + i as f32 * 3.0 + (row % 2) as f32 * 1.5, y))
+            .collect();
+        p.scallops(&pts, 1.2, (0.8, 0.85, 0.92, 0.55), 0.4);
+    }
+    p.unclip();
     if !fly {
         let ruffle = pose == "squawk";
         for dir in [-1.0f32, 1.0] {
@@ -894,13 +1013,34 @@ pub fn gull(pose: &str, look: i32) -> Painter {
                 (cx + dir * (11.0 + out * 0.5), base - 2.0),
                 (cx + dir * 6.5, base - 5.5),
             ];
-            shape(&mut p, &wing, GULL_WING, GULL_SHADOW, Some(0.7));
+            soft_shape(&mut p, &wing, GULL_WING, GULL_SHADOW, Some(0.7));
+            p.blob(&wing);
+            p.clip();
+            p.scallops(
+                &[
+                    (cx + dir * 9.0, base - 15.0),
+                    (cx + dir * (10.5 + out * 0.5), base - 12.0),
+                    (cx + dir * (11.0 + out * 0.6), base - 9.0),
+                ],
+                1.3,
+                (0.9, 0.93, 0.97, 0.75),
+                0.45,
+            );
+            for k in 0..3 {
+                let x = cx + dir * (8.0 + k as f32 * 1.4 + out * 0.4);
+                p.move_to(x, base - 9.0 + k as f32 * 0.6);
+                p.line_to(x + dir * 0.6, base - 3.5);
+            }
+            p.stroke((0.5, 0.55, 0.62, 0.5), 0.4, true);
+            p.unclip();
             p.blob(&[
                 (cx + dir * (11.0 + out * 0.5), base - 2.0),
                 (cx + dir * (12.5 + out), base - 5.0),
                 (cx + dir * 9.0, base - 4.0),
             ]);
             p.fill((0.25, 0.27, 0.32, 1.0));
+            p.circle(cx + dir * (11.0 + out * 0.6), base - 3.6, 0.5);
+            p.fill((1.0, 1.0, 1.0, 0.9));
         }
     }
     // feet
@@ -908,24 +1048,34 @@ pub fn gull(pose: &str, look: i32) -> Painter {
         p.spline(&[(cx + dx, base - 3.0), (cx + dx, base - 0.5)]);
         p.stroke((1.0, 0.62, 0.35, 1.0), 1.6, true);
         p.blob(&[
-            (cx + dx - 2.0, base - 0.2),
-            (cx + dx, base - 1.5),
-            (cx + dx + 2.0, base - 0.2),
+            (cx + dx - 2.2, base - 0.1),
+            (cx + dx - 1.1, base + 0.3),
+            (cx + dx, base - 0.1),
+            (cx + dx + 1.1, base + 0.3),
+            (cx + dx + 2.2, base - 0.1),
+            (cx + dx, base - 1.6),
         ]);
         p.fill((1.0, 0.62, 0.35, 1.0));
+        for k in [-1.0f32, 1.0] {
+            p.move_to(cx + dx, base - 1.2);
+            p.line_to(cx + dx + k * 1.2, base);
+        }
+        p.stroke((0.85, 0.45, 0.25, 0.7), 0.3, true);
     }
     // head
     let lk = look as f32;
     let (hx, hy) = (cx + lk * 2.0, base - 26.0);
+    p.tuft(hx - 1.0, hy - 8.0, -1.9, 2.8, 2.2, -0.3, GULL);
+    p.tuft(hx + 1.0, hy - 8.2, -1.4, 2.2, 1.8, 0.3, GULL);
     let head = lumpy(hx, hy, 9.5, 8.5, 16, 0.02, 51);
-    shape(&mut p, &head, GULL, GULL_SHADOW, Some(0.8));
+    soft_shape(&mut p, &head, GULL, GULL_SHADOW, Some(0.8));
     let fx = hx + lk * 2.5;
     for dir in [-1.0f32, 1.0] {
         let ex = fx + dir * 4.2;
         if pose == "blink" {
             p.eye_closed(ex, hy - 0.5, 2.0, (0.25, 0.25, 0.3, 1.0));
         } else {
-            p.eye(ex, hy - 1.0, 2.1);
+            p.eye_c(ex, hy - 1.0, 2.1, (0.75, 0.6, 0.25, 1.0));
         }
     }
     p.blush(fx - 6.5, hy + 2.5, 1.5);
@@ -957,7 +1107,7 @@ pub fn gull(pose: &str, look: i32) -> Painter {
         p.circle(bx + lk * 1.2, hy + 4.8, 0.8);
         p.fill((0.95, 0.3, 0.3, 1.0));
     }
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -969,7 +1119,8 @@ const TURTLE_SKIN: Rgba = (0.58, 0.8, 0.62, 1.0);
 /// pose: "walk1", "walk2", "swim1", "swim2".
 pub fn hatchling(pose: &str, facing: f32) -> Painter {
     let (w, h) = (HATCH_W, HATCH_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_BEACH) as u32, (h * S_BEACH) as u32);
+    p.scale(S_BEACH, S_BEACH);
     if facing < 0.0 {
         p.flip_x(w);
     }
@@ -984,6 +1135,8 @@ pub fn hatchling(pose: &str, facing: f32) -> Painter {
             (x + a * k * 2.0, base)
         };
         p.taper(&[(x, base - 4.0), tip], 3.2, 1.6, TURTLE_SKIN);
+        p.circle((x + tip.0) * 0.5, (base - 4.0 + tip.1) * 0.5, 0.45);
+        p.fill(darker(TURTLE_SKIN, 0.8));
     }
     // head
     let head = lumpy(19.5, base - 7.0, 4.2, 3.6, 12, 0.02, 61);
@@ -994,8 +1147,14 @@ pub fn hatchling(pose: &str, facing: f32) -> Painter {
         darker(TURTLE_SKIN, 0.65),
         Some(0.6),
     );
-    p.eye(20.5, base - 7.8, 1.7);
+    for (x, y) in [(18.2f32, -9.2f32), (17.5, -6.8)] {
+        p.circle(x, base + y, 0.45);
+        p.fill(darker(TURTLE_SKIN, 0.8));
+    }
+    p.eye_c(20.5, base - 7.8, 1.7, (0.35, 0.3, 0.2, 1.0));
     p.blush(22.0, base - 5.6, 0.9);
+    p.spline(&[(21.8, base - 5.2), (22.8, base - 4.8), (23.4, base - 5.5)]);
+    p.stroke((0.25, 0.4, 0.28, 0.9), 0.4, true);
     // shell
     let shell: Vec<Pt> = vec![
         (2.0, base - 3.0),
@@ -1004,12 +1163,31 @@ pub fn hatchling(pose: &str, facing: f32) -> Painter {
         (16.5, base - 9.0),
         (17.0, base - 3.0),
     ];
-    shape(&mut p, &shell, TURTLE, darker(TURTLE, 0.6), Some(0.7));
-    for (x, y) in [(7.0f32, -7.5f32), (11.5, -8.5), (14.5, -5.5), (9.5, -4.5)] {
-        p.circle(x, base + y, 1.4);
-        p.fill((0.62, 0.82, 0.62, 0.8));
+    soft_shape(&mut p, &shell, TURTLE, darker(TURTLE, 0.6), Some(0.7));
+    // scutes: hexagon plates with pale centres, and a rim of little plates
+    p.blob(&shell);
+    p.clip();
+    for (x, y, r) in [
+        (7.0f32, -7.0f32, 2.2f32),
+        (11.5, -8.6, 2.2),
+        (14.8, -5.6, 1.9),
+        (10.0, -4.4, 1.9),
+        (4.6, -4.4, 1.7),
+    ] {
+        p.new_sub();
+        for i in 0..6 {
+            let a = i as f32 / 6.0 * TAU + 0.5;
+            p.line_to(x + a.cos() * r, base + y + a.sin() * r * 0.85);
+        }
+        p.close();
+        p.stroke(darker(TURTLE, 0.65), 0.45, true);
+        p.circle(x, base + y, r * 0.45);
+        p.fill((0.62, 0.84, 0.62, 0.7));
     }
-    p.ink(INK);
+    p.unclip();
+    p.spline(&[(2.5, base - 3.0), (9.0, base - 2.2), (16.8, base - 3.0)]);
+    p.stroke((0.82, 0.9, 0.62, 0.9), 0.9, true);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -1023,15 +1201,16 @@ const OTTER_FACE: Rgba = (0.95, 0.88, 0.78, 1.0);
 /// tummy), "paws" (both paws up), "spin" (rolled over).
 pub fn otter(pose: &str) -> Painter {
     let (w, h) = (OTTER_W, OTTER_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_BEACH) as u32, (h * S_BEACH) as u32);
+    p.scale(S_BEACH, S_BEACH);
     let wl = h - 9.0; // its waterline
     if pose == "spin" {
         let back = lumpy(27.0, wl, 19.0, 6.0, 16, 0.03, 71);
-        shape(&mut p, &back, OTTER, OTTER_SHADOW, Some(0.8));
+        soft_shape(&mut p, &back, OTTER, OTTER_SHADOW, Some(0.8));
         let head = lumpy(46.0, wl - 2.0, 7.0, 6.0, 14, 0.02, 72);
-        shape(&mut p, &head, OTTER, OTTER_SHADOW, Some(0.8));
+        soft_shape(&mut p, &head, OTTER, OTTER_SHADOW, Some(0.8));
         p.eye_closed(48.0, wl - 3.0, 1.8, (0.25, 0.15, 0.1, 1.0));
-        p.ink(INK);
+        p.ink(INK_SOFT);
         return p;
     }
     // tail and feet sticking up on the left
@@ -1043,35 +1222,92 @@ pub fn otter(pose: &str) -> Painter {
     );
     for (x, k) in [(10.0f32, 0.0f32), (14.5, 1.0)] {
         let foot = lumpy(x, wl - 7.0 - k, 2.4, 3.2, 10, 0.03, 73 + k as u64);
-        shape(&mut p, &foot, darker(OTTER, 0.9), OTTER_SHADOW, Some(0.6));
+        soft_shape(&mut p, &foot, darker(OTTER, 0.9), OTTER_SHADOW, Some(0.6));
+        for d in [-0.8f32, 0.8] {
+            p.move_to(x + d, wl - 9.6 - k);
+            p.line_to(x + d * 0.8, wl - 8.2 - k);
+        }
+        p.stroke((0.3, 0.18, 0.12, 0.6), 0.35, true);
     }
     // body
     let body = lumpy(26.0, wl - 1.0, 15.5, 6.5, 18, 0.02, 75);
-    shape(&mut p, &body, OTTER, OTTER_SHADOW, Some(0.8));
+    soft_shape(&mut p, &body, OTTER, OTTER_SHADOW, Some(0.8));
+    p.blob(&body);
+    p.clip();
+    p.fur_patch(
+        24.0,
+        wl,
+        13.0,
+        4.0,
+        0.15,
+        18,
+        2.6,
+        (0.42, 0.28, 0.18, 0.45),
+        8,
+    );
+    p.unclip();
     p.ellipse(26.0, wl - 3.5, 11.0, 3.6);
     p.fill(darker(OTTER_FACE, 0.95));
+    p.ellipse(26.0, wl - 3.5, 11.0, 3.6);
+    p.clip();
+    p.fur_patch(
+        26.0,
+        wl - 3.5,
+        10.0,
+        2.8,
+        0.1,
+        12,
+        2.0,
+        (0.8, 0.7, 0.58, 0.5),
+        9,
+    );
+    p.unclip();
     // head, face up
     let (hx, hy) = (44.0, wl - 6.0);
     let head = lumpy(hx, hy, 8.0, 7.0, 16, 0.02, 76);
-    shape(&mut p, &head, OTTER, OTTER_SHADOW, Some(0.8));
+    soft_shape(&mut p, &head, OTTER, OTTER_SHADOW, Some(0.8));
+    for sgn in [-1.0f32, 1.0] {
+        p.tuft(
+            hx + sgn * 6.4,
+            hy + 2.0,
+            if sgn > 0.0 { 0.5 } else { PI - 0.5 },
+            2.2,
+            2.2,
+            0.3 * sgn,
+            OTTER_FACE,
+        );
+    }
     p.ellipse(hx + 0.5, hy + 0.5, 6.0, 4.6);
     p.fill(OTTER_FACE);
+    // little round ears
+    for sgn in [-1.0f32, 1.0] {
+        p.circle(hx + sgn * 6.0, hy - 4.6, 1.5);
+        p.fill(darker(OTTER, 0.85));
+    }
     for dx in [-2.8f32, 2.8] {
         if pose == "paws" {
             p.eye_closed(hx + dx, hy - 1.0, 1.6, (0.25, 0.15, 0.1, 1.0));
         } else {
-            p.eye(hx + dx, hy - 1.0, 1.6);
+            p.eye_c(hx + dx, hy - 1.0, 1.6, (0.5, 0.3, 0.2, 1.0));
         }
     }
-    p.ellipse(hx, hy + 1.6, 1.4, 1.0);
-    p.fill((0.2, 0.12, 0.1, 1.0));
+    p.nose(hx, hy + 1.5, 1.3, (0.2, 0.12, 0.1, 1.0));
     p.cat_mouth(hx, hy + 2.3, 1.1, (0.3, 0.18, 0.12, 1.0));
     p.blush(hx - 4.8, hy + 2.0, 1.3);
     p.blush(hx + 4.8, hy + 2.0, 1.3);
     for side in [-1.0f32, 1.0] {
-        p.spline(&[(hx + side * 3.0, hy + 2.0), (hx + side * 7.0, hy + 1.0)]);
+        p.whiskers(
+            hx + side * 2.6,
+            hy + 2.2,
+            5.0,
+            side,
+            (0.35, 0.25, 0.2, 0.55),
+        );
+        for (dx, dy) in [(1.8f32, 2.4f32), (2.6, 2.0), (2.2, 3.0)] {
+            p.circle(hx + side * dx, hy + dy, 0.22);
+            p.fill((0.45, 0.32, 0.25, 0.7));
+        }
     }
-    p.stroke((0.35, 0.25, 0.2, 0.6), 0.5, true);
     // paws (and the shell)
     let (py, shell) = match pose {
         "tap" => (wl - 13.0, true),
@@ -1087,12 +1323,21 @@ pub fn otter(pose: &str) -> Painter {
         p.fill((1.0, 0.82, 0.75, 1.0));
     }
     for x in [29.0f32, 35.0] {
-        p.spline(&[(x, wl - 6.0), (x + 0.5, py)]);
-        p.stroke(darker(OTTER, 0.9), 3.0, true);
+        p.taper(
+            &[(x, wl - 6.0), (x + 0.5, py)],
+            3.2,
+            2.8,
+            darker(OTTER, 0.9),
+        );
         p.circle(x + 0.5, py, 2.0);
         p.fill(darker(OTTER, 0.8));
+        for d in [-0.7f32, 0.7] {
+            p.move_to(x + 0.5 + d, py - 1.8);
+            p.line_to(x + 0.5 + d * 0.8, py - 0.6);
+        }
+        p.stroke((0.3, 0.18, 0.12, 0.6), 0.35, true);
     }
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }
 
@@ -1106,7 +1351,8 @@ const FLIPPER: Rgba = (0.82, 0.86, 0.92, 1.0);
 /// "clap1", "clap2".
 pub fn seal(pose: &str, facing: f32) -> Painter {
     let (w, h) = (SEAL_W, SEAL_H);
-    let mut p = Painter::new(w as u32, h as u32);
+    let mut p = Painter::hires((w * S_BEACH) as u32, (h * S_BEACH) as u32);
+    p.scale(S_BEACH, S_BEACH);
     if facing < 0.0 {
         p.flip_x(w);
     }
@@ -1114,7 +1360,7 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
     if pose == "roll" {
         // on its back, tummy up, flippers waving
         let body = lumpy(26.0, base - 7.0, 18.0, 7.0, 18, 0.03, 81);
-        shape(&mut p, &body, SEAL, SEAL_SHADOW, Some(0.8));
+        soft_shape(&mut p, &body, SEAL, SEAL_SHADOW, Some(0.8));
         for x in [20.0f32, 30.0] {
             p.taper(
                 &[(x, base - 12.0), (x - 2.0, base - 18.0)],
@@ -1125,13 +1371,13 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
         }
         p.taper(&[(9.0, base - 6.0), (3.0, base - 10.0)], 4.0, 3.0, FLIPPER);
         let head = lumpy(42.0, base - 9.0, 9.0, 8.0, 16, 0.02, 82);
-        shape(&mut p, &head, SEAL, SEAL_SHADOW, Some(0.8));
+        soft_shape(&mut p, &head, SEAL, SEAL_SHADOW, Some(0.8));
         p.eye_closed(40.0, base - 10.0, 2.0, (0.2, 0.2, 0.25, 1.0));
         p.eye_closed(46.0, base - 10.0, 2.0, (0.2, 0.2, 0.25, 1.0));
         p.open_mouth(43.0, base - 6.0, 1.6);
         p.blush(37.5, base - 7.0, 1.6);
         p.blush(48.5, base - 7.0, 1.6);
-        p.ink(INK);
+        p.ink(INK_SOFT);
         return p;
     }
     let arch = match pose {
@@ -1161,16 +1407,23 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
         (30.0, base - 0.5),
         (14.0, base - 0.5),
     ];
-    shape(&mut p, &body, SEAL, SEAL_SHADOW, Some(0.8));
-    // fluff marks
-    for (x, y) in [(16.0f32, -8.0f32), (22.0, -10.0), (12.0, -5.0)] {
-        p.spline(&[
-            (x, base + y),
-            (x + 1.5, base + y - 1.0),
-            (x + 3.0, base + y),
-        ]);
-    }
-    p.stroke((0.75, 0.8, 0.88, 0.8), 0.7, true);
+    soft_shape(&mut p, &body, SEAL, SEAL_SHADOW, Some(0.8));
+    // fluffy fur texture and a few fluff tufts along the back
+    p.blob(&body);
+    p.clip();
+    p.fur_patch(
+        22.0,
+        base - 7.0,
+        13.0,
+        5.0,
+        0.2,
+        22,
+        2.6,
+        (0.72, 0.78, 0.88, 0.55),
+        12,
+    );
+    p.unclip();
+
     // head
     let nap = pose == "nap";
     let (hx, hy) = if nap {
@@ -1179,7 +1432,9 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
         (41.0, base - 14.0 - lift)
     };
     let head = lumpy(hx, hy, 9.5, 8.5, 16, 0.02, 83);
-    shape(&mut p, &head, SEAL, SEAL_SHADOW, Some(0.8));
+    soft_shape(&mut p, &head, SEAL, SEAL_SHADOW, Some(0.8));
+    p.ellipse(hx + 1.0, hy + 3.0, 4.6, 2.8);
+    p.fill((1.0, 1.0, 1.0, 0.85));
     // front flippers
     match pose {
         "clap1" => {
@@ -1210,7 +1465,15 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
                 FLIPPER,
             );
         }
-        _ => p.taper(&[(32.0, base - 5.0), (35.0, base - 0.5)], 4.2, 3.0, FLIPPER),
+        _ => {
+            p.taper(&[(32.0, base - 5.0), (35.0, base - 0.5)], 4.2, 3.0, FLIPPER);
+            // tiny claws
+            for k in 0..3 {
+                p.move_to(34.0 + k as f32 * 0.7, base - 1.6);
+                p.line_to(34.3 + k as f32 * 0.7, base - 0.6);
+            }
+            p.stroke((0.5, 0.55, 0.65, 0.8), 0.3, true);
+        }
     }
     // face
     for dx in [-3.5f32, 3.5] {
@@ -1224,11 +1487,16 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
         } else if pose.starts_with("clap") {
             p.eye_closed(hx + dx, hy - 1.5, 2.0, (0.2, 0.2, 0.25, 1.0));
         } else {
-            p.eye(hx + dx, hy - 1.5, 2.6);
+            p.eye_c(hx + dx, hy - 1.5, 2.6, (0.35, 0.4, 0.55, 1.0));
         }
     }
-    p.ellipse(hx + 1.0, hy + 2.2, 1.6, 1.1);
-    p.fill((0.2, 0.15, 0.18, 1.0));
+    p.nose(hx + 1.0, hy + 2.1, 1.5, (0.2, 0.15, 0.18, 1.0));
+    for side in [-1.0f32, 1.0] {
+        for (dx, dy) in [(2.0f32, 3.0f32), (3.0, 2.6), (2.6, 3.8), (3.6, 3.4)] {
+            p.circle(hx + 1.0 + side * dx, hy + dy, 0.25);
+            p.fill((0.55, 0.6, 0.7, 0.8));
+        }
+    }
     if pose.starts_with("clap") {
         p.open_mouth(hx + 1.0, hy + 3.6, 1.8);
     } else {
@@ -1245,6 +1513,6 @@ pub fn seal(pose: &str, facing: f32) -> Painter {
     p.stroke((0.55, 0.6, 0.68, 0.8), 0.5, true);
     p.blush(hx - 6.0, hy + 2.5, 1.7);
     p.blush(hx + 7.0, hy + 2.5, 1.7);
-    p.ink(INK);
+    p.ink(INK_SOFT);
     p
 }

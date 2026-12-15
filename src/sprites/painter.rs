@@ -3,7 +3,7 @@
 
 use std::f32::consts::PI;
 use tiny_skia::{
-    Color, FillRule, GradientStop, LinearGradient, Paint, Path, PathBuilder, Pixmap, Point,
+    Color, FillRule, GradientStop, LinearGradient, Mask, Paint, Path, PathBuilder, Pixmap, Point,
     RadialGradient, Shader, SpreadMode, Stroke, Transform,
 };
 
@@ -14,6 +14,14 @@ pub const EYE_K: f32 = 1.3;
 
 /// Width of the cartoon line art round critters and props, in px.
 pub const INK: f32 = 1.3;
+
+/// Thinner line art for critters, which are painted at `SUPERSAMPLE`x and so
+/// stay crisp with a lighter line.
+pub const INK_SOFT: f32 = 1.05;
+
+/// Critters are painted this many times bigger, then box-filtered down, so
+/// their outlines and fine fur and feather strokes come out smooth.
+pub const SUPERSAMPLE: u32 = 2;
 
 pub fn rgb(r: f32, g: f32, b: f32) -> Rgba {
     (r, g, b, 1.0)
@@ -35,6 +43,12 @@ pub struct Painter {
     stack: Vec<Transform>,
     pb: PathBuilder,
     cur: Option<(f32, f32)>,
+    /// Device pixels per logical pixel (preview scale × supersampling).
+    k: f32,
+    /// Supersampling still to be undone by `finish`.
+    ss: u32,
+    clip: Option<Mask>,
+    clip_stack: Vec<Option<Mask>>,
 }
 
 pub enum Src {
@@ -58,18 +72,93 @@ fn preview() -> f32 {
 
 impl Painter {
     pub fn new(w: u32, h: u32) -> Painter {
-        let k = preview();
+        Self::with_ss(w, h, 1)
+    }
+
+    /// A canvas painted at `SUPERSAMPLE`x; `finish` brings it back to `w`×`h`.
+    pub fn hires(w: u32, h: u32) -> Painter {
+        Self::with_ss(w, h, SUPERSAMPLE)
+    }
+
+    fn with_ss(w: u32, h: u32, ss: u32) -> Painter {
+        let k = preview() * ss as f32;
+        let (pw, ph) = (
+            ((w.max(1) as f32) * preview()).round() as u32 * ss,
+            ((h.max(1) as f32) * preview()).round() as u32 * ss,
+        );
         Painter {
-            pm: Pixmap::new(
-                ((w.max(1) as f32) * k).round() as u32,
-                ((h.max(1) as f32) * k).round() as u32,
-            )
-            .expect("pixmap"),
+            pm: Pixmap::new(pw, ph).expect("pixmap"),
             t: Transform::from_scale(k, k),
             stack: vec![],
             pb: PathBuilder::new(),
             cur: None,
+            k,
+            ss,
+            clip: None,
+            clip_stack: vec![],
         }
+    }
+
+    /// Undo supersampling: box-filter the canvas down to its real size. Safe
+    /// to call more than once; `Sprites` and the sprite sheet call it.
+    pub fn finish(&mut self) {
+        let ss = self.ss as usize;
+        if ss <= 1 {
+            return;
+        }
+        let (pw, ph) = (self.pm.width() as usize, self.pm.height() as usize);
+        let (w, h) = (pw / ss, ph / ss);
+        let mut out = Pixmap::new(w.max(1) as u32, h.max(1) as u32).expect("pixmap");
+        let src = self.pm.data();
+        let n = (ss * ss) as u32;
+        let dst = out.data_mut();
+        for y in 0..h {
+            for x in 0..w {
+                let mut acc = [0u32; 4];
+                for dy in 0..ss {
+                    let row = ((y * ss + dy) * pw + x * ss) * 4;
+                    for dx in 0..ss {
+                        let i = row + dx * 4;
+                        for c in 0..4 {
+                            acc[c] += src[i + c] as u32;
+                        }
+                    }
+                }
+                let o = (y * w + x) * 4;
+                for c in 0..4 {
+                    dst[o + c] = ((acc[c] + n / 2) / n) as u8;
+                }
+            }
+        }
+        self.pm = out;
+        let inv = 1.0 / self.ss as f32;
+        self.t = self.t.post_scale(inv, inv);
+        self.k *= inv;
+        self.ss = 1;
+        self.clip = None;
+        self.clip_stack.clear();
+    }
+
+    // ── clipping ──
+    /// Clip every later fill and stroke to the current path (intersected with
+    /// any clip already set), until `unclip`.
+    pub fn clip(&mut self) {
+        let path = self.take_path(false);
+        self.clip_stack.push(self.clip.clone());
+        let (w, h) = (self.pm.width(), self.pm.height());
+        let mut m = Mask::new(w, h).expect("mask");
+        if let Some(path) = path {
+            m.fill_path(&path, FillRule::Winding, true, Transform::identity());
+        }
+        if let Some(old) = &self.clip {
+            for (a, b) in m.data_mut().iter_mut().zip(old.data()) {
+                *a = ((*a as u32 * *b as u32 + 127) / 255) as u8;
+            }
+        }
+        self.clip = Some(m);
+    }
+    pub fn unclip(&mut self) {
+        self.clip = self.clip_stack.pop().flatten();
     }
 
     // ── transforms ──
@@ -210,7 +299,7 @@ impl Painter {
                 &paint,
                 FillRule::Winding,
                 Transform::identity(),
-                None,
+                self.clip.as_ref(),
             );
         }
     }
@@ -221,8 +310,11 @@ impl Painter {
         self.fill_src(Src::Shader(s), false);
     }
     pub fn stroke(&mut self, c: Rgba, width: f32, round: bool) {
+        self.stroke_src(Src::Solid(c), width, round);
+    }
+    pub fn stroke_src(&mut self, src: Src, width: f32, round: bool) {
         if let Some(path) = self.take_path(false) {
-            let paint = self.paint_for(&Src::Solid(c));
+            let paint = self.paint_for(&src);
             let scale = (self.t.sx * self.t.sy - self.t.kx * self.t.ky)
                 .abs()
                 .sqrt()
@@ -235,8 +327,14 @@ impl Painter {
                 st.line_cap = tiny_skia::LineCap::Round;
                 st.line_join = tiny_skia::LineJoin::Round;
             }
-            self.pm
-                .stroke_path(&path, &paint, &st, Transform::identity(), None); // points are already transformed
+            // points are already transformed
+            self.pm.stroke_path(
+                &path,
+                &paint,
+                &st,
+                Transform::identity(),
+                self.clip.as_ref(),
+            );
         }
     }
     pub fn paint_all(&mut self, src: Src) {
@@ -463,7 +561,7 @@ impl Painter {
     /// grows the sprite, so anchors and sizes stay put. Call it before adding
     /// soft glows, which shouldn't get a rim.
     pub fn ink(&mut self, width: f32) {
-        let width = width * preview();
+        let width = width * self.k;
         let (w, h) = (self.pm.width() as i32, self.pm.height() as i32);
         let alpha: Vec<f32> = self
             .pm
@@ -514,31 +612,47 @@ impl Painter {
         }
     }
 
-    /// A big sparkly cartoon eye: dark oval, warm glint at the bottom and
-    /// two bright catch-lights.
+    /// A big sparkly cartoon eye: dark at the top, melting into a warm iris
+    /// at the bottom, with a soft lid shadow and bright catch-lights.
     pub fn eye(&mut self, cx: f32, cy: f32, r: f32) {
+        self.eye_c(cx, cy, r, IRIS);
+    }
+
+    /// `eye` with an iris colour of its own.
+    pub fn eye_c(&mut self, cx: f32, cy: f32, r: f32, iris: Rgba) {
         let r = r * EYE_K;
+        let dark = (0.06, 0.04, 0.08, 1.0);
         self.ellipse(cx, cy, r * 0.84, r);
-        self.fill_shader(radial(
-            cx,
-            cy + r * 0.45,
+        self.fill_shader(linear(
             0.0,
-            cx,
-            cy,
-            r,
+            cy - r,
+            0.0,
+            cy + r,
             &[
-                (0.0, (0.42, 0.28, 0.36, 1.0)),
-                (0.55, (0.13, 0.09, 0.14, 1.0)),
-                (1.0, (0.05, 0.04, 0.07, 1.0)),
+                (0.0, dark),
+                (0.42, mix(dark, iris, 0.25)),
+                (0.8, iris),
+                (1.0, mix(iris, (1.0, 0.95, 0.9, 1.0), 0.35)),
             ],
         ));
-        self.circle(cx + r * 0.26, cy - r * 0.34, r * 0.4);
+        if r > 1.8 {
+            // pupil, and the shadow the upper lid casts
+            self.ellipse(cx, cy + r * 0.08, r * 0.42, r * 0.56);
+            self.fill((0.04, 0.03, 0.06, 0.85));
+            self.ellipse(cx, cy, r * 0.84, r);
+            self.clip();
+            self.soft(cx, cy - r * 0.95, r * 1.0, r * 0.5, (0.02, 0.01, 0.04, 0.6));
+            self.unclip();
+        }
+        self.ellipse(cx + r * 0.24, cy - r * 0.34, r * 0.36, r * 0.4);
         self.fill((1.0, 1.0, 1.0, 1.0));
-        self.circle(cx - r * 0.3, cy + r * 0.38, r * 0.17);
+        self.circle(cx - r * 0.3, cy + r * 0.4, r * 0.16);
         self.fill((1.0, 1.0, 1.0, 0.85));
         if r > 2.4 {
-            self.circle(cx + r * 0.42, cy + r * 0.12, r * 0.09);
+            self.circle(cx + r * 0.44, cy + r * 0.14, r * 0.09);
             self.fill((1.0, 1.0, 1.0, 0.8));
+            self.circle(cx - r * 0.4, cy - r * 0.42, r * 0.07);
+            self.fill((1.0, 1.0, 1.0, 0.6));
         }
     }
 
@@ -550,23 +664,6 @@ impl Painter {
             (cx + r, cy + r * 0.25),
         ]);
         self.stroke(c, (r * 0.45).max(1.0), true);
-    }
-
-    /// A stubby cartoon leg: a fat capsule from `top` down to `bottom` at `x`,
-    /// with an optional paw (sock) colour on the end.
-    pub fn stub(&mut self, x: f32, top: f32, bottom: f32, w: f32, c: Rgba, paw: Option<Rgba>) {
-        let r = w / 2.0;
-        self.new_sub();
-        self.move_to(x - r, top);
-        self.line_to(x + r, top);
-        self.line_to(x + r, bottom - r);
-        self.arc(x, bottom - r, r, 0.0, PI);
-        self.close();
-        self.fill(c);
-        if let Some(pc) = paw {
-            self.ellipse(x, bottom - r * 0.75, r * 1.02, r * 0.78);
-            self.fill(pc);
-        }
     }
 
     /// A little ":3" mouth: two bumps hanging under (cx, cy).
@@ -600,6 +697,329 @@ impl Painter {
     pub fn blush(&mut self, cx: f32, cy: f32, r: f32) {
         self.soft(cx, cy, r * 1.2, r * 0.75, (1.0, 0.42, 0.55, 0.75));
     }
+}
+
+// ─────────────────────────── critter helpers ───────────────────────────
+
+/// Default warm plum-brown iris.
+pub const IRIS: Rgba = (0.55, 0.32, 0.4, 1.0);
+
+impl Painter {
+    /// Soft, painterly shading for critters: a light-to-shade gradient, a
+    /// gentle shadow away from a top-left light, a warm bounce light along
+    /// the bottom, a rim light and a glossy shine, all kept inside the shape.
+    pub fn soft_shaded(
+        &mut self,
+        shape: &dyn Fn(&mut Painter),
+        base: Rgba,
+        shade: Rgba,
+        outline: Option<(Rgba, f32)>,
+        bbox: (f32, f32, f32, f32),
+    ) {
+        let (x0, y0, x1, y1) = bbox;
+        let (w, h) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+        let deep = mix(base, (shade.0, shade.1, shade.2, 1.0), 0.3);
+        shape(self);
+        self.fill_shader(linear(
+            x0 + w * 0.2,
+            y0,
+            x1 - w * 0.2,
+            y1,
+            &[(0.0, lighter(base, 0.18)), (0.5, base), (1.0, deep)],
+        ));
+        shape(self);
+        self.clip();
+        shape(self);
+        self.fill_shader(radial(
+            x0 + w * 0.36,
+            y0 + h * 0.3,
+            0.0,
+            x0 + w * 0.4,
+            y0 + h * 0.34,
+            w.max(h) * 0.85,
+            &[
+                (0.0, (shade.0, shade.1, shade.2, 0.0)),
+                (0.5, (shade.0, shade.1, shade.2, 0.0)),
+                (1.0, (shade.0, shade.1, shade.2, shade.3 * 0.8)),
+            ],
+        ));
+        self.soft(
+            x0 + w * 0.55,
+            y1 + h * 0.04,
+            w * 0.45,
+            h * 0.18,
+            (1.0, 0.92, 0.8, 0.24),
+        );
+        if w > 6.0 && h > 6.0 {
+            self.soft(
+                x0 + w * 0.33,
+                y0 + h * 0.24,
+                w * 0.2,
+                h * 0.12,
+                (1.0, 1.0, 1.0, 0.36),
+            );
+        }
+        shape(self);
+        self.stroke_src(
+            Src::Shader(linear(
+                x0,
+                y0,
+                x0 + w * 0.55,
+                y0 + h * 0.55,
+                &[(0.0, (1.0, 1.0, 1.0, 0.5)), (1.0, (1.0, 1.0, 1.0, 0.0))],
+            )),
+            (w.min(h) * 0.09).clamp(0.7, 2.0),
+            true,
+        );
+        self.unclip();
+        if let Some((oc, ow)) = outline {
+            shape(self);
+            self.stroke(oc, ow, true);
+        }
+    }
+
+    /// A pointed tuft of fur (or a feather tip) growing from (x, y) in
+    /// direction `angle`, `len` long and `wid` wide at the root, its tip
+    /// curling sideways by `curl` (a fraction of `len`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn tuft(&mut self, x: f32, y: f32, angle: f32, len: f32, wid: f32, curl: f32, c: Rgba) {
+        let (dx, dy) = (angle.cos(), angle.sin());
+        let (nx, ny) = (-dy, dx);
+        let hw = wid * 0.5;
+        let tip = (
+            x + dx * len + nx * curl * len,
+            y + dy * len + ny * curl * len,
+        );
+        self.new_sub();
+        self.move_to(x - nx * hw, y - ny * hw);
+        self.curve_to(
+            x + dx * len * 0.5 - nx * hw * 0.9,
+            y + dy * len * 0.5 - ny * hw * 0.9,
+            tip.0 - dx * len * 0.2,
+            tip.1 - dy * len * 0.2,
+            tip.0,
+            tip.1,
+        );
+        self.curve_to(
+            tip.0 - dx * len * 0.3 + nx * hw * 0.3,
+            tip.1 - dy * len * 0.3 + ny * hw * 0.3,
+            x + dx * len * 0.4 + nx * hw * 0.9,
+            y + dy * len * 0.4 + ny * hw * 0.9,
+            x + nx * hw,
+            y + ny * hw,
+        );
+        self.close();
+        self.fill(c);
+    }
+
+    /// A row of tufts along `pts`, pointing `angle`, alternating long and short.
+    pub fn tuft_row(&mut self, pts: &[Pt], angle: f32, len: f32, wid: f32, c: Rgba) {
+        for (i, &(x, y)) in pts.iter().enumerate() {
+            let k = if i % 2 == 0 { 1.0 } else { 0.7 };
+            let a = angle + if i % 2 == 0 { 0.12 } else { -0.1 };
+            self.tuft(x, y, a, len * k, wid, 0.15, c);
+        }
+    }
+
+    /// Fine fur texture: `n` short tapered strands scattered over an ellipse,
+    /// all leaning along `angle`. Usually drawn inside a `clip`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn fur_patch(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        rx: f32,
+        ry: f32,
+        angle: f32,
+        n: usize,
+        len: f32,
+        c: Rgba,
+        seed: u64,
+    ) {
+        let mut rng = crate::util::Rng::new(seed.wrapping_mul(7919).wrapping_add(3));
+        let w = (len * 0.22).clamp(0.35, 1.2);
+        for _ in 0..n {
+            let a = rng.range(0.0, 2.0 * PI);
+            let rr = rng.range(0.0, 1.0).sqrt();
+            let (x, y) = (cx + a.cos() * rx * rr, cy + a.sin() * ry * rr);
+            let ang = angle + rng.range(-0.3, 0.3);
+            let l = len * rng.range(0.6, 1.1);
+            let bend = rng.range(-0.25, 0.25) * l;
+            let (dx, dy) = (ang.cos(), ang.sin());
+            self.taper(
+                &[
+                    (x, y),
+                    (x + dx * l * 0.5 - dy * bend, y + dy * l * 0.5 + dx * bend),
+                    (x + dx * l, y + dy * l),
+                ],
+                w,
+                0.1,
+                c,
+            );
+        }
+    }
+
+    /// Scalloped feather (or scale) marks: little cups along `pts`, each
+    /// `r` wide, opening towards `-normal` of the path's left side.
+    pub fn scallops(&mut self, pts: &[Pt], r: f32, c: Rgba, width: f32) {
+        for i in 0..pts.len() {
+            let p = pts[i];
+            let a = pts[i.saturating_sub(1)];
+            let b = pts[(i + 1).min(pts.len() - 1)];
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let l = (dx * dx + dy * dy).sqrt().max(1e-3);
+            let (tx, ty) = (dx / l, dy / l);
+            let (nx, ny) = (-ty, tx);
+            self.spline(&[
+                (p.0 - tx * r, p.1 - ty * r),
+                (p.0 + nx * r * 0.8, p.1 + ny * r * 0.8),
+                (p.0 + tx * r, p.1 + ty * r),
+            ]);
+        }
+        self.stroke(c, width, true);
+    }
+
+    /// A leg from `top` to `foot`, `w` thick, ending in a rounded paw that
+    /// points along `dir` (+1 right, -1 left, 0 straight at you) with little
+    /// toe lines in `toe`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn leg(&mut self, top: Pt, foot: Pt, w: f32, c: Rgba, paw: Rgba, toe: Rgba, dir: f32) {
+        let mid = ((top.0 + foot.0) * 0.5, (top.1 + foot.1) * 0.5);
+        self.taper(&[top, mid, foot], w, w * 0.85, c);
+        let (pw, ph) = (w * (0.62 + dir.abs() * 0.12), w * 0.42);
+        let px = foot.0 + dir * w * 0.22;
+        let py = foot.1 + w * 0.02;
+        self.ellipse(px, py, pw, ph);
+        self.fill(paw);
+        let tw = (w * 0.12).max(0.35);
+        if dir.abs() < 0.3 {
+            for k in [-1.0f32, 1.0] {
+                self.move_to(px + k * pw * 0.33, py + ph * 0.05);
+                self.line_to(px + k * pw * 0.3, py + ph * 0.95);
+            }
+        } else {
+            for k in [0.25f32, 0.6] {
+                let x = px + dir * pw * k;
+                self.move_to(x, py + ph * 0.1);
+                self.line_to(x + dir * pw * 0.05, py + ph * 0.95);
+            }
+        }
+        self.stroke(toe, tw, true);
+    }
+
+    /// A soft pink paw pad: one main bean and three toe beans.
+    pub fn beans(&mut self, cx: f32, cy: f32, r: f32) {
+        let pink = (1.0, 0.62, 0.7, 1.0);
+        self.ellipse(cx, cy + r * 0.25, r * 0.55, r * 0.42);
+        self.fill(pink);
+        for k in [-1.0f32, 0.0, 1.0] {
+            self.circle(
+                cx + k * r * 0.5,
+                cy - r * 0.42 + k.abs() * r * 0.12,
+                r * 0.22,
+            );
+            self.fill(pink);
+        }
+    }
+
+    /// A pointy ear from `l` over `tip` to `r`, with a gradient inner ear and
+    /// a wisp of fluff at its base.
+    pub fn ear(&mut self, l: Pt, tip: Pt, r: Pt, outer: Rgba, inner: Rgba) {
+        let trace = |p: &mut Painter, l: Pt, tip: Pt, r: Pt, bulge: f32| {
+            let base = ((l.0 + r.0) * 0.5, (l.1 + r.1) * 0.5);
+            let out = |a: Pt| (a.0 + (a.0 - base.0) * bulge, a.1 + (a.1 - base.1) * bulge);
+            let ml = out(((l.0 + tip.0) * 0.5, (l.1 + tip.1) * 0.5));
+            let mr = out(((r.0 + tip.0) * 0.5, (r.1 + tip.1) * 0.5));
+            p.new_sub();
+            p.move_to(l.0, l.1);
+            p.curve_to(
+                ml.0,
+                ml.1,
+                tip.0 - (tip.0 - ml.0) * 0.4,
+                tip.1 - (tip.1 - ml.1) * 0.4,
+                tip.0,
+                tip.1,
+            );
+            p.curve_to(
+                tip.0 - (tip.0 - mr.0) * 0.4,
+                tip.1 - (tip.1 - mr.1) * 0.4,
+                mr.0,
+                mr.1,
+                r.0,
+                r.1,
+            );
+            p.close();
+        };
+        trace(self, l, tip, r, 0.25);
+        self.fill(outer);
+        let base = ((l.0 + r.0) * 0.5, (l.1 + r.1) * 0.5);
+        let shrink = |a: Pt, k: f32| (base.0 + (a.0 - base.0) * k, base.1 + (a.1 - base.1) * k);
+        let (il, it, ir) = (shrink(l, 0.62), shrink(tip, 0.78), shrink(r, 0.62));
+        trace(self, il, it, ir, 0.2);
+        self.fill_shader(linear(
+            it.0,
+            it.1,
+            base.0,
+            base.1,
+            &[(0.0, darker(inner, 0.85)), (1.0, lighter(inner, 0.25))],
+        ));
+        let len = ((tip.0 - base.0).powi(2) + (tip.1 - base.1).powi(2)).sqrt();
+        let ang = (tip.1 - base.1).atan2(tip.0 - base.0);
+        for k in [-0.18f32, 0.05, 0.22] {
+            self.tuft(
+                base.0 + (r.0 - l.0) * k,
+                base.1 + (r.1 - l.1) * k,
+                ang + k,
+                len * 0.32,
+                len * 0.1,
+                0.1,
+                lighter(outer, 0.75),
+            );
+        }
+    }
+
+    /// A small rounded nose with a shine.
+    pub fn nose(&mut self, cx: f32, cy: f32, s: f32, c: Rgba) {
+        self.blob(&[
+            (cx - s, cy - s * 0.45),
+            (cx, cy - s * 0.6),
+            (cx + s, cy - s * 0.45),
+            (cx, cy + s * 0.55),
+        ]);
+        self.fill(c);
+        self.ellipse(cx - s * 0.25, cy - s * 0.25, s * 0.35, s * 0.18);
+        self.fill((1.0, 1.0, 1.0, 0.65));
+    }
+
+    /// Two or three fine whiskers fanning out from (x, y) towards `dir`.
+    pub fn whiskers(&mut self, x: f32, y: f32, len: f32, dir: f32, c: Rgba) {
+        for k in [-0.22f32, 0.0, 0.2] {
+            let a = if dir >= 0.0 { k } else { PI - k };
+            self.spline(&[
+                (x, y),
+                (
+                    x + a.cos() * len * 0.55,
+                    y + a.sin() * len * 0.55 - len * 0.04,
+                ),
+                (x + a.cos() * len, y + a.sin() * len + len * 0.05),
+            ]);
+        }
+        self.stroke(c, (len * 0.06).max(0.3), true);
+    }
+}
+
+pub fn mix(a: Rgba, b: Rgba, t: f32) -> Rgba {
+    (
+        a.0 + (b.0 - a.0) * t,
+        a.1 + (b.1 - a.1) * t,
+        a.2 + (b.2 - a.2) * t,
+        a.3 + (b.3 - a.3) * t,
+    )
+}
+
+pub fn lighter(c: Rgba, k: f32) -> Rgba {
+    let m = mix(c, (1.0, 1.0, 1.0, c.3), k);
+    (m.0, m.1, m.2, c.3)
 }
 
 /// Points around a lumpy circle (for snowballs, fluffy fur, clouds).
